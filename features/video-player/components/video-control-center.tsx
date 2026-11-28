@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { TouchableOpacity } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
 import { View, ViewProps } from 'react-native';
-import { useVideoPlayerContext } from '../contexts/video-screen-context';
+import { useVideo } from '../contexts/video-screen-context';
 import { useSubtitlePlayerContext } from '../contexts/subtitles-context';
 import { cn } from '@/utils/cn';
 
@@ -46,8 +46,8 @@ export default function VideoPlayerControlCenter({
   className,
   ...rest
 }: VideoPlayerControlCenterProps) {
-  const { playing, play, pause } = useVideoPlayerContext();
-  const { previousSubtitle, replayCurrentSubtitle, nextSubtitle } = useSubtitlePlayerContext();
+  const { playing, play, pause } = useVideo();
+  const { previousSubtitle, repeatSubtitle, nextSubtitle } = useSubtitlePlayerContext();
 
   return (
     <View className={cn('w-full flex-row items-center justify-evenly p-2', className)} {...rest}>
@@ -55,7 +55,7 @@ export default function VideoPlayerControlCenter({
 
       <ControlButton icon="play-skip-back-outline" onPress={previousSubtitle} />
 
-      <ControlButton icon="reload" variant="outline" onPress={replayCurrentSubtitle} />
+      <ControlButton icon="reload" variant="outline" onPress={repeatSubtitle} />
 
       <ControlButton
         icon={playing ? 'pause' : 'play'}

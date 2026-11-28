@@ -1,86 +1,49 @@
 import {
   createContext,
   PropsWithChildren,
-  useCallback,
   useContext,
-  useMemo,
-  useState,
 } from 'react';
 import { SubtitleCue } from '@/lib/subtitles';
-import { useVideoPlayerContext } from './video-screen-context';
+import { useVideo } from './video-screen-context';
+import { useSubtitlePlayback } from '../lib/use-subtitles';
+import { useParseSubtitlesCues } from '../lib/use-subtitle-cues';
+import { MediaSource } from '../lib/player-sources';
 
-type SubtitlePlayerContextValue = {
+export type SubtitleContextValue = {
+  loading: boolean;
+  error: string | null;
   subtitles: SubtitleCue[];
-  activeSubtitleIndex: number;
 
-  nextSubtitle: () => void;
-  previousSubtitle: () => void;
-  replayCurrentSubtitle: () => void;
+  currentIndex: number;
+  currentSubtitle: SubtitleCue | null;
 
-  setSubtitles: React.Dispatch<React.SetStateAction<SubtitleCue[]>>;
-  setActiveSubtitleIndex: React.Dispatch<React.SetStateAction<number>>;
+  hasCurrent: boolean;
+  hasNext: boolean;
+  hasPrevious: boolean;
+
+  seekToSubtitle: (index: number) => Promise<void>;
+  nextSubtitle: () => Promise<void>;
+  previousSubtitle: () => Promise<void>;
+  repeatSubtitle: () => Promise<void>;
 };
 
-const SubtitlePlayerContext = createContext<SubtitlePlayerContextValue | null>(null);
+type SubtitlePlayerProviderProps = PropsWithChildren<{
+  source: MediaSource
+}>;
 
-export function SubtitlePlayerProvider({ children }: PropsWithChildren) {
-  const { seekTo } = useVideoPlayerContext();
+const SubtitleContext =
+  createContext<SubtitleContextValue | null>(null);
 
-  const [subtitles, setSubtitles] = useState<SubtitleCue[]>([]);
-  const [activeSubtitleIndex, setActiveSubtitleIndex] = useState(-1);
-
-  const activeSubtitle = activeSubtitleIndex >= 0 ? (subtitles[activeSubtitleIndex] ?? null) : null;
-
-  const nextSubtitle = useCallback(() => {
-    const nextIndex = activeSubtitleIndex + 1;
-
-    const cue = subtitles[nextIndex];
-    if (!cue) return;
-
-    void seekTo(cue.start);
-  }, [activeSubtitleIndex, subtitles, seekTo]);
-
-  const previousSubtitle = useCallback(() => {
-    const previousIndex = activeSubtitleIndex - 1;
-
-    const cue = subtitles[previousIndex];
-    if (!cue) return;
-
-    void seekTo(cue.start);
-  }, [activeSubtitleIndex, subtitles, seekTo]);
-
-  const replayCurrentSubtitle = useCallback(() => {
-    if (!activeSubtitle) return;
-
-    void seekTo(activeSubtitle.start);
-  }, [activeSubtitle, seekTo]);
-
-  const value = useMemo(
-    () => ({
-      subtitles,
-      activeSubtitleIndex,
-
-      nextSubtitle,
-      previousSubtitle,
-      replayCurrentSubtitle,
-
-      setSubtitles,
-      setActiveSubtitleIndex,
-    }),
-    [
-      subtitles,
-      activeSubtitleIndex,
-      nextSubtitle,
-      previousSubtitle,
-      replayCurrentSubtitle,
-    ]
-  );
-
-  return <SubtitlePlayerContext.Provider value={value}>{children}</SubtitlePlayerContext.Provider>;
+export function SubtitlePlayerProvider({ source, children }: SubtitlePlayerProviderProps) {
+  const video = useVideo();
+  const { data, loading, error } = useParseSubtitlesCues(source);
+  const playback = useSubtitlePlayback(video, data);
+  const value = { ...playback, loading, error };
+  return <SubtitleContext.Provider value={value}>{children}</SubtitleContext.Provider>;
 }
 
 export function useSubtitlePlayerContext() {
-  const context = useContext(SubtitlePlayerContext);
+  const context = useContext(SubtitleContext);
 
   if (!context) {
     throw new Error('useSubtitlePlayerContext must be used inside SubtitlePlayerProvider');

@@ -1,204 +1,293 @@
 import { useVideoPlayer, VideoPlayer } from 'expo-video';
 import {
   createContext,
+  PropsWithChildren,
   RefObject,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
-import { LocalMediaSource, MediaSource, YoutubeMediaSource } from '../lib/player-sources';
 import { YoutubeIframeRef } from 'react-native-youtube-iframe';
 import { useEvent } from 'expo';
+import { LocalMediaSource, MediaSource, YoutubeMediaSource } from '../lib/player-sources';
+import { buildFullPath } from '@/lib/file-system';
 
-// NOTE: we are treating this as one context but this context actually
-// switches the provider based on the tagged union below
-// if you want to add another source for videos (right now is only local and youtube)
-// then you'll need to implement the following
-// 1. The context for the player
-// 2. The video player itself
-// 3. THe subtitle player
-// you'll also notice below I included the players in the contexts themselves
-// because it allows me to attach callbacks to the player methods themselves
-// to avoid re-rendering a bunch (get's really slow)
-
-type LocalPlayerContext = {
-  source: LocalMediaSource;
-  type: 'local';
-  player: VideoPlayer;
-
-  getTimestamp: () => Promise<number>;
+// playback methods are source-independent but view bindings stay source-specific
+export type TimeUpdateListener = (seconds: number) => void;
+export type VideoContextValue = {
+  ready: boolean;
+  playing: boolean;
   play: () => Promise<void>;
   pause: () => Promise<void>;
   seekTo: (seconds: number) => Promise<void>;
-  playing: boolean;
-};
-
-type YoutubePlayerContext = {
-  source: YoutubeMediaSource;
-  type: 'youtube';
-
-  player: RefObject<YoutubeIframeRef | null>;
-  playing: boolean;
-  onChangeState: (state: string) => void;
-
   getTimestamp: () => Promise<number>;
-  play: () => Promise<void>;
-  pause: () => Promise<void>;
-  seekTo: (seconds: number) => Promise<void>;
+  subscribeToTimeUpdates: (
+    listener: TimeUpdateListener
+  ) => () => void;
 };
 
-type VideoScreenContextType = LocalPlayerContext | YoutubePlayerContext;
+export const VideoContext =
+  createContext<VideoContextValue | null>(null);
 
-const VideoScreenContext = createContext<VideoScreenContextType | null>(null);
+type VideoViewContextValue =
+  | { type: 'local'; player: VideoPlayer }
+  | {
+    type: 'youtube';
+    playerRef: RefObject<YoutubeIframeRef | null>;
+    videoId: string;
+    playRequested: boolean;
+    onReady: () => void;
+    onChangeState: (state: string) => void;
+  };
 
-type VideoScreenProviderProps = {
-  children: ReactNode;
-  source: MediaSource;
-};
+const VideoViewContext = createContext<VideoViewContextValue | null>(null);
+
+export function useVideoView() {
+  const context = useContext(VideoViewContext);
+
+  if (!context) {
+    throw new Error('useVideoView must be used within a VideoScreenProvider');
+  }
+
+  return context;
+}
+
+export function useVideo() {
+  const context = useContext(VideoContext);
+
+  if (!context) {
+    throw new Error(
+      'useVideo must be used within a VideoProvider'
+    );
+  }
+
+  return context;
+}
+
+type VideoScreenProviderProps = PropsWithChildren<{
+  source: MediaSource
+}>;
 
 export function VideoScreenProvider({ children, source }: VideoScreenProviderProps) {
   switch (source.type) {
     case 'local':
-      return <LocalMediaPlayerProvider source={source}>{children}</LocalMediaPlayerProvider>;
+      return <LocalVideoProvider source={source}>{children}</LocalVideoProvider>;
 
     case 'youtube':
-      return <YoutubeMediaPlayerProvider source={source}>{children}</YoutubeMediaPlayerProvider>;
+      return <YoutubeVideoProvider source={source}>{children}</YoutubeVideoProvider>;
   }
 }
 
-export function useLocalVideoPlayerContext(): LocalPlayerContext {
-  const context = useVideoPlayerContext();
 
-  if (context.type !== 'local') {
-    throw new Error('useLocalVideoPlayerContext must be used with a local media source');
-  }
+type LocalProviderProps = PropsWithChildren<{
+  source: LocalMediaSource
+}>;
 
-  return context;
-}
-
-export function useYoutubeVideoPlayerContext(): YoutubePlayerContext {
-  const context = useVideoPlayerContext();
-
-  if (context.type !== 'youtube') {
-    throw new Error('useLocalVideoPlayerContext must be used with a local media source');
-  }
-
-  return context;
-}
-
-function LocalMediaPlayerProvider({
+export function LocalVideoProvider({
   source,
   children,
-}: {
-  source: LocalMediaSource;
-  children: ReactNode;
-}) {
-  const player = useVideoPlayer(null, (player) => {
-    player.timeUpdateEventInterval = 0.25;
+}: LocalProviderProps) {
+  const player = useVideoPlayer(buildFullPath(source.relativePath), (player) => {
+    player.timeUpdateEventInterval = 0.1;
   });
 
-  const { isPlaying: playing } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const { isPlaying: playing } = useEvent(
+    player,
+    'playingChange',
+    { isPlaying: player.playing }
+  );
 
-  const getTimestamp = useCallback(async () => player.currentTime, [player]);
+  const { status } = useEvent(
+    player,
+    'statusChange',
+    { status: player.status }
+  );
 
-  const play = useCallback(async () => player.play(), [player]);
+  const [initialized, setInitialized] = useState(
+    player.status === 'readyToPlay'
+  );
 
-  const pause = useCallback(async () => player.pause(), [player]);
+  useEffect(() => {
+    if (status === 'readyToPlay') {
+      setInitialized(true);
+    }
+  }, [status]);
 
-  const seekTo = useCallback(
-    async (seconds: number) => {
-      player.currentTime = Math.ceil(seconds) + 0.01;
-    },
+  const methods = useMemo<
+    Omit<VideoContextValue, 'playing' | 'ready'>
+  >(
+    () => ({
+      play: async () => {
+        player.play();
+      },
+
+      pause: async () => {
+        player.pause();
+      },
+
+      seekTo: async (seconds) => {
+        player.currentTime = seconds;
+      },
+
+      getTimestamp: async () => {
+        return player.currentTime;
+      },
+
+      subscribeToTimeUpdates: (listener) => {
+        const subscription = player.addListener(
+          'timeUpdate',
+          ({ currentTime }) => listener(currentTime)
+        );
+
+        return () => subscription.remove();
+      },
+    }),
     [player]
   );
 
-  const value = useMemo<VideoScreenContextType>(
+  const value = useMemo<VideoContextValue>(
     () => ({
-      type: 'local',
-      source,
-      player,
+      ready: initialized,
       playing,
-      getTimestamp,
-      play,
-      pause,
-      seekTo,
+      ...methods,
     }),
-    [source, player, playing, getTimestamp, play, pause, seekTo]
+    [initialized, playing, methods]
   );
 
-  return <VideoScreenContext.Provider value={value}>{children}</VideoScreenContext.Provider>;
+  const viewValue = useMemo<VideoViewContextValue>(
+    () => ({ type: 'local', player }),
+    [player]
+  );
+
+  return (
+    <VideoContext.Provider value={value}>
+      <VideoViewContext.Provider value={viewValue}>
+        {children}
+      </VideoViewContext.Provider>
+    </VideoContext.Provider>
+  );
 }
 
-function YoutubeMediaPlayerProvider({
+type YoutubeProviderProps = PropsWithChildren<{
+  source: YoutubeMediaSource
+}>;
+
+export function YoutubeVideoProvider({
   source,
   children,
-}: {
-  source: YoutubeMediaSource;
-  children: ReactNode;
-}) {
+}: YoutubeProviderProps) {
   const playerRef = useRef<YoutubeIframeRef>(null);
-  const [playing, setPlaying] = useState(false);
 
-  const getTimestamp = useCallback(async () => {
+  const [initialized, setInitialized] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playRequested, setPlayRequested] = useState(false);
+  const onReady = useCallback(() => setInitialized(true), []);
+
+  const getPlayer = useCallback(() => {
     if (!playerRef.current) {
-      return 0;
+      throw new Error('YouTube player is unavailable');
     }
 
-    return await playerRef.current.getCurrentTime();
-  }, []);
-
-  const play = useCallback(async () => {
-    setPlaying(true);
-  }, []);
-
-  const pause = useCallback(async () => {
-    setPlaying(false);
-  }, []);
-
-  const seekTo = useCallback(async (seconds: number) => {
-    playerRef.current?.seekTo(Math.ceil(seconds) + 0.01, true);
+    return playerRef.current;
   }, []);
 
   const onChangeState = useCallback((state: string) => {
-    switch (state) {
-      case 'playing':
-        setPlaying(true);
-        break;
+    setPlaying(state === 'playing');
 
-      case 'paused':
-      case 'ended':
-        setPlaying(false);
-        break;
+    if (state === 'playing') {
+      setPlayRequested(true);
+    }
+
+    if (state === 'paused' || state === 'ended') {
+      setPlayRequested(false);
     }
   }, []);
 
-  const value = useMemo<YoutubePlayerContext>(
+  const methods = useMemo<
+    Omit<VideoContextValue, 'playing' | 'ready'>
+  >(
     () => ({
-      type: 'youtube',
-      source,
-      player: playerRef,
-      playing,
-      onChangeState,
-      getTimestamp,
-      play,
-      pause,
-      seekTo,
+      play: async () => {
+        setPlayRequested(true);
+      },
+
+      pause: async () => {
+        setPlayRequested(false);
+      },
+
+      seekTo: async (seconds) => {
+        getPlayer().seekTo(seconds, true);
+      },
+
+      getTimestamp: async () => {
+        return getPlayer().getCurrentTime();
+      },
+
+      subscribeToTimeUpdates: (listener) => {
+        let cancelled = false;
+        let timer: ReturnType<typeof setTimeout>;
+
+        async function update() {
+          if (cancelled) return;
+
+          try {
+            const timestamp =
+              await getPlayer().getCurrentTime();
+
+            if (!cancelled) {
+              listener(timestamp);
+            }
+          } catch (error) {
+            if (!cancelled) {
+              console.warn(error);
+            }
+          } finally {
+            if (!cancelled) {
+              timer = setTimeout(update, 200);
+            }
+          }
+        }
+
+        void update();
+
+        return () => {
+          cancelled = true;
+          clearTimeout(timer);
+        };
+      },
     }),
-    [source, playing, onChangeState, getTimestamp, play, pause, seekTo]
+    [getPlayer]
   );
 
-  return <VideoScreenContext.Provider value={value}>{children}</VideoScreenContext.Provider>;
-}
+  const value = useMemo<VideoContextValue>(
+    () => ({
+      ready: initialized,
+      playing,
+      ...methods,
+    }),
+    [initialized, playing, methods]
+  );
 
-export function useVideoPlayerContext() {
-  const context = useContext(VideoScreenContext);
+  const viewValue = useMemo<VideoViewContextValue>(
+    () => ({
+      type: 'youtube',
+      playerRef,
+      videoId: source.videoId,
+      playRequested,
+      onReady,
+      onChangeState,
+    }),
+    [source.videoId, playRequested, onReady, onChangeState]
+  );
 
-  if (!context) {
-    throw new Error('useVideoScreenContext must be used inside a VideoScreenProvider');
-  }
-
-  return context;
+  return (
+    <VideoContext.Provider value={value}>
+      <VideoViewContext.Provider value={viewValue}>
+        {children}
+      </VideoViewContext.Provider>
+    </VideoContext.Provider>
+  );
 }

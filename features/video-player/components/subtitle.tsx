@@ -4,7 +4,7 @@ import { secondsToTime, SubtitleCue } from '@/lib/subtitles';
 import { cn } from '@/utils/cn';
 import { getTokens, Token } from '@kuzulabz/expo-kagome';
 import { getPosTag, katakanaToHiragana } from '@/lib/tokenizer';
-import { useVideoPlayerContext } from '../contexts/video-screen-context';
+import { useVideo } from '../contexts/video-screen-context';
 import { useEntryModal } from '../contexts/entry-modal-context';
 
 export interface SubtitleProps extends PropsWithChildren {
@@ -14,7 +14,7 @@ export interface SubtitleProps extends PropsWithChildren {
 }
 
 export default function Subtitle({ cue, active, onLayout }: SubtitleProps) {
-  const { seekTo } = useVideoPlayerContext();
+  const { seekTo } = useVideo();
   const [tokens, setTokens] = useState<Token[]>([]);
   const { setToken } = useEntryModal();
 

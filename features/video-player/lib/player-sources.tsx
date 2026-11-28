@@ -1,6 +1,7 @@
 export type LocalMediaSource = {
   type: 'local';
   videoId: number;
+  relativePath: string;
 };
 
 /**

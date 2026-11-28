@@ -1,6 +1,4 @@
 import React from 'react';
-import VideoPlayer from './components/video-player';
-import SubtitlesPlayer from './components/subtitles-player';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EntryModalProvider } from './contexts/entry-modal-context';
@@ -8,6 +6,8 @@ import { VideoScreenProvider } from './contexts/video-screen-context';
 import { MediaSource } from './lib/player-sources';
 import VideoPlayerControlCenter from './components/video-control-center';
 import { SubtitlePlayerProvider } from './contexts/subtitles-context';
+import { SubtitlesPlayer } from './components/subtitles-player';
+import VideoPlayer, { VideoReadyBoundary } from './components/video-player';
 
 export const VideoPlayerScreen: React.FC = () => {
   const { sourceString } = useLocalSearchParams<{ sourceString: string }>();
@@ -17,16 +17,18 @@ export const VideoPlayerScreen: React.FC = () => {
     <>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <VideoScreenProvider source={source}>
-        <SubtitlePlayerProvider>
-          <EntryModalProvider>
-            <SafeAreaView edges={['top', 'right', 'left']} className="flex-1 bg-background">
-              <VideoPlayer />
-              <SubtitlesPlayer />
-              <VideoPlayerControlCenter className="mb-10 p-1" />
-            </SafeAreaView>
-          </EntryModalProvider>
-        </SubtitlePlayerProvider>
+      <VideoScreenProvider key={sourceString} source={source}>
+        <SafeAreaView edges={['top', 'right', 'left']} className="flex-1 bg-background">
+          <VideoPlayer />
+          <VideoReadyBoundary>
+            <SubtitlePlayerProvider source={source}>
+              <EntryModalProvider>
+                <SubtitlesPlayer />
+                <VideoPlayerControlCenter className="mb-10 p-1" />
+              </EntryModalProvider>
+            </SubtitlePlayerProvider>
+          </VideoReadyBoundary>
+        </SafeAreaView>
       </VideoScreenProvider>
     </>
   );

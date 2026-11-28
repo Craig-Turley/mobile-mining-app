@@ -38,6 +38,7 @@ export const VideoLibraryScreen: React.FC = () => {
                 videoId={v.item.id}
                 videoSubtitleId={v.item.subtitle_id}
                 videoName={v.item.name}
+                relativePath={v.item.relative_path}
               />
             )}
             keyExtractor={(v) => String(v.id)}
@@ -78,9 +79,10 @@ interface VideoRowProps extends ViewProps {
   videoId: number;
   videoSubtitleId: number | null;
   videoName: string;
+  relativePath: string;
 }
 
-const VideoRow = ({ videoId, videoSubtitleId, videoName }: VideoRowProps) => {
+const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRowProps) => {
   const { colors } = useAppTheme();
 
   return (
@@ -94,6 +96,7 @@ const VideoRow = ({ videoId, videoSubtitleId, videoName }: VideoRowProps) => {
               sourceString: JSON.stringify({
                 type: 'local',
                 videoId,
+                relativePath,
               } satisfies LocalMediaSource),
             },
           });
