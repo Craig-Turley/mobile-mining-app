@@ -17,19 +17,19 @@ export const VideoPlayerScreen: React.FC = () => {
     <>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <VideoScreenProvider key={sourceString} source={source}>
-        <SafeAreaView edges={['top', 'right', 'left']} className="flex-1 bg-background">
-          <VideoPlayer />
-          <VideoReadyBoundary>
-            <SubtitlePlayerProvider source={source}>
-              <EntryModalProvider>
+      <EntryModalProvider>
+        <VideoScreenProvider key={sourceString} source={source}>
+          <SafeAreaView edges={['top', 'right', 'left']} className="flex-1 bg-background">
+            <VideoPlayer />
+            <VideoReadyBoundary>
+              <SubtitlePlayerProvider source={source}>
                 <SubtitlesPlayer />
                 <VideoPlayerControlCenter className="mb-10 p-1" />
-              </EntryModalProvider>
-            </SubtitlePlayerProvider>
-          </VideoReadyBoundary>
-        </SafeAreaView>
-      </VideoScreenProvider>
+              </SubtitlePlayerProvider>
+            </VideoReadyBoundary>
+          </SafeAreaView>
+        </VideoScreenProvider>
+      </EntryModalProvider>
     </>
   );
 };
