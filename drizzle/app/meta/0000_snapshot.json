@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f28df92e-dd31-4b4c-bddb-2d9a9133c513",
+  "id": "7d5ccdc7-c69b-42c0-8190-5b23e833f3a4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "subtitles": {
@@ -89,7 +89,7 @@
           "columns": [
             "subtitle_id"
           ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
