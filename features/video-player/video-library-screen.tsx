@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, ViewProps } from 'react-native';
+import { View, Text, Pressable, ViewProps, Alert } from 'react-native';
 import { VideoLoaderToolbar } from './components/video-loader-toolbar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,11 +7,12 @@ import { useAppTheme } from '@/theme/theme-provider';
 import { FlatList } from 'react-native-gesture-handler';
 import { useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 import { videosQuery } from '@/db/features/files/files.queries';
-import { deleteSubtitles, deleteVideo } from '@/db/features/files/files.services';
+import { deleteVideo, insertSubtitle } from '@/db/features/files/files.services';
 import { NOPQueryMapper } from '@/db/hooks/use-query';
 import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
 import { LocalMediaSource } from './lib/player-sources';
 import { cn } from '@/utils/cn';
+import { getFile } from '@/lib/file-system';
 
 export const VideoLibraryScreen: React.FC = () => {
   const { data, isError } = useAppLiveQuery(videosQuery(), NOPQueryMapper);
@@ -121,15 +122,20 @@ const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRo
           <Ionicons name="ellipsis-vertical" size={18} color={colors.mutedForeground} />
         </AnchoredMenuTrigger>
 
-        {videoSubtitleId !== null ? (
-          <AnchoredMenuItem
-            icon="remove-circle-outline"
-            label="Remove Subtitles"
-            onPress={async () => {
-              await deleteSubtitles(videoSubtitleId);
-            }}
-          />
-        ) : null}
+        <AnchoredMenuItem
+          icon="remove-circle-outline"
+          label="Re-associate Subtitles"
+          onPress={async () => {
+            const file = await getFile({ src: 'file' });
+            if (file === undefined) return;
+
+            try {
+              await insertSubtitle(videoId, file);
+            } catch {
+              Alert.alert('There was an issue with the provided subtitle file');
+            }
+          }}
+        />
 
         <AnchoredMenuItem
           icon="trash-outline"

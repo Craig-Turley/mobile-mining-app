@@ -2,12 +2,16 @@ import {
   createContext,
   PropsWithChildren,
   useContext,
+  useEffect,
+  useRef,
 } from 'react';
 import { SubtitleCue } from '@/lib/subtitles';
 import { useVideo } from './video-screen-context';
 import { useSubtitlePlayback } from '../lib/use-subtitles';
 import { useParseSubtitlesCues } from '../lib/use-subtitle-cues';
 import { MediaSource } from '../lib/player-sources';
+import { ActivityIndicator, Alert, View } from 'react-native';
+import { router } from 'expo-router';
 
 export type SubtitleContextValue = {
   loading: boolean;
@@ -39,6 +43,26 @@ export function SubtitlePlayerProvider({ source, children }: SubtitlePlayerProvi
   const { data, loading, error } = useParseSubtitlesCues(source);
   const playback = useSubtitlePlayback(video, data);
   const value = { ...playback, loading, error };
+
+  useEffect(() => {
+    if (!error) return;
+
+    Alert.alert('Subtitle error', error, [
+      {
+        text: 'OK',
+        onPress: () => router.replace('/(tabs)/(index)'),
+      },
+    ]);
+  }, [error]);
+
+  if (loading) {
+    return (
+      <View className="flex-1 items-center justify-center">
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
   return <SubtitleContext.Provider value={value}>{children}</SubtitleContext.Provider>;
 }
 

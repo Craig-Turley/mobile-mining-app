@@ -21,6 +21,11 @@ export const VideoPlayerScreen: React.FC = () => {
         <VideoScreenProvider key={sourceString} source={source}>
           <SafeAreaView edges={['top', 'right', 'left']} className="flex-1 bg-background">
             <VideoPlayer />
+            {/* 
+                NOTE: youtube player needs this boundary
+                as a consequence every other players shared this as well
+                it's fine though since we need to have a loading state anyways
+            */}
             <VideoReadyBoundary>
               <SubtitlePlayerProvider source={source}>
                 <SubtitlesPlayer />
