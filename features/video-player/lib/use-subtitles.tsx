@@ -9,11 +9,13 @@ export function findCurrentSubtitleIndex(
   let left = 0;
   let right = subtitles.length - 1;
   let result = -1;
+  const currentTimeMs = Math.round(currentTime * 1000);
 
   while (left <= right) {
     const mid = Math.floor((left + right) / 2);
 
-    if (subtitles[mid].start <= currentTime) {
+    // NOTE: players can report a seek position fractionally below the cue start. so annoying
+    if (Math.round(subtitles[mid].start * 1000) <= currentTimeMs) {
       result = mid;
       left = mid + 1;
     } else {
