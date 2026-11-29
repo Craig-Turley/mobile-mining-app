@@ -163,7 +163,7 @@ async function mount(kind, initialId = null) {
       await flush();
     },
     button(label) {
-      return nodes(tree, 'Button').find((node) => node.props.label === label).props;
+      return nodes(tree, 'Button').find((node) => text(node) === label).props;
     },
     option(name) {
       return nodes(tree, 'Pressable').find(

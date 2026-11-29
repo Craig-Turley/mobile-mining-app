@@ -24,11 +24,7 @@ export function CustomAddModal({
 }: CustomAddModalProps) {
   const { colors } = useAppTheme();
 
-  const {
-    data: models,
-    isLoading,
-    error,
-  } = useAppLiveQuery(allModelsQuery(), NOPQueryMapper, []);
+  const { data: models, isLoading, error } = useAppLiveQuery(allModelsQuery(), NOPQueryMapper, []);
 
   const [selectedModelId, setSelectedModelId] = useState<number | null>(
     initialModelApplicationId ?? null
@@ -78,7 +74,7 @@ export function CustomAddModal({
     <Modal
       visible={visible}
       transparent
-      animationType='fade'
+      animationType="fade"
       statusBarTranslucent
       presentationStyle="overFullScreen"
       onRequestClose={handleClose}>
@@ -159,13 +155,15 @@ export function CustomAddModal({
                         accessibilityState={{
                           selected: isSelected,
                         }}
-                        className={`min-h-14 flex-row items-center px-4 py-3 ${index !== models.length - 1 ? 'border-b border-border' : ''
-                          }`}
+                        className={`min-h-14 flex-row items-center px-4 py-3 ${
+                          index !== models.length - 1 ? 'border-b border-border' : ''
+                        }`}
                         onPress={() => setSelectedModelId(model.applicationId)}>
                         <Text
                           numberOfLines={2}
-                          className={`flex-1 text-base ${isSelected ? 'font-semibold text-primary' : 'text-foreground'
-                            }`}>
+                          className={`flex-1 text-base ${
+                            isSelected ? 'font-semibold text-primary' : 'text-foreground'
+                          }`}>
                           {model.modelFormData.name}
                         </Text>
 
@@ -182,17 +180,13 @@ export function CustomAddModal({
 
           <View className="flex-row gap-3 border-t border-border px-5 py-4">
             <View className="flex-1">
-              <Button
-                label="Cancel"
-                variant="secondary"
-                disabled={isSubmitting}
-                onPress={handleClose}
-              />
+              <Button variant="secondary" disabled={isSubmitting} onPress={handleClose}>
+                <Text className="text-sm font-semibold text-foreground">Cancel</Text>
+              </Button>
             </View>
 
             <View className="flex-1">
               <Button
-                label={isSubmitting ? 'Adding…' : 'Add'}
                 disabled={
                   selectedModelId == null ||
                   models == null ||
@@ -202,8 +196,11 @@ export function CustomAddModal({
                   error != null ||
                   !models.some((model) => model.applicationId === selectedModelId)
                 }
-                onPress={handleSubmit}
-              />
+                onPress={handleSubmit}>
+                <Text className="text-sm font-semibold text-primaryForeground">
+                  {isSubmitting ? 'Adding…' : 'Add'}
+                </Text>
+              </Button>
             </View>
           </View>
 

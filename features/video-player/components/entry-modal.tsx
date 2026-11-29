@@ -13,8 +13,8 @@ import {
   type BottomSheetModal as BottomSheetModalType,
 } from '@gorhom/bottom-sheet';
 import { Token } from '@kuzulabz/expo-kagome';
-import { Text, View, useWindowDimensions } from 'react-native';
-import React, { forwardRef, useCallback, useMemo, useState } from 'react';
+import { Animated, Text, View, useWindowDimensions } from 'react-native';
+import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cssInterop } from 'nativewind';
 import { useAppTheme } from '@/theme/theme-provider';
 import { Ionicons } from '@expo/vector-icons';
@@ -253,23 +253,19 @@ export const EntryBottomSheetModal = forwardRef<
             <View className="w-full flex-row gap-2">
               <View className="flex-1">
                 <Button
-                  label="Add"
                   className="rounded-full"
                   variant="secondary"
                   onPress={() => {
                     if (activeEntry) setCustomAddEntry(mapStoredTermToEntry(activeEntry));
-                  }}
-                />
+                  }}>
+                  <Text className="text-sm font-semibold text-foreground">Add</Text>
+                </Button>
               </View>
 
               <View className="flex-1">
-                <Button
+                <QuickAddButton
                   key={activeEntry?.id}
-                  label="Quick Add"
-                  className="rounded-full"
-                  onPress={handleQuickAdd}
-                  successLabel="Added"
-                  successIcon="checkmark"
+                  onAdd={handleQuickAdd}
                   disabled={
                     activeDefinitions == null ||
                     isDefaultsLoading ||
@@ -351,12 +347,9 @@ export const EntryBottomSheetModal = forwardRef<
             paddingBottom: 88 + insets.bottom,
           }}>
           {currentLookup && (
-            <Button
-              label="Back to selected word"
-              variant="secondary"
-              onPress={() => setInternalLookup(null)}
-              className="mb-2"
-            />
+            <Button variant="secondary" onPress={() => setInternalLookup(null)} className="mb-2">
+              <Text className="text-sm font-semibold text-foreground">Back to selected word</Text>
+            </Button>
           )}
           {isLoading ? (
             <Text className="text-foreground" />
@@ -382,3 +375,73 @@ export const EntryBottomSheetModal = forwardRef<
     </>
   );
 });
+
+// Success feedback belongs to this action rather than the shared button container.
+function QuickAddButton({ onAdd, disabled }: { onAdd: () => Promise<void>; disabled: boolean }) {
+  const [showSuccess, setShowSuccess] = useState(false);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.9)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      opacity.stopAnimation();
+      scale.stopAnimation();
+    };
+  }, [opacity, scale]);
+
+  const handlePress = async () => {
+    if (submitting.current || showSuccess) return;
+    submitting.current = true;
+    try {
+      await onAdd();
+      if (!mounted.current) return;
+
+      setShowSuccess(true);
+      opacity.setValue(0);
+      scale.setValue(0.9);
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
+      ]).start(() => {
+        if (!mounted.current) return;
+        timer.current = setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }),
+            Animated.timing(scale, { toValue: 0.9, duration: 200, useNativeDriver: true }),
+          ]).start(() => {
+            if (mounted.current) setShowSuccess(false);
+          });
+        }, 1000);
+      });
+    } catch {
+      // handleQuickAdd logs failures; do not show success when it rejects.
+    } finally {
+      submitting.current = false;
+    }
+  };
+
+  return (
+    <Button
+      className="rounded-full"
+      accessibilityLabel={showSuccess ? 'Added' : 'Quick Add'}
+      disabled={disabled || showSuccess}
+      onPress={handlePress}>
+      <Text className="text-sm font-semibold text-primaryForeground">Quick Add</Text>
+      {showSuccess && (
+        <Animated.View
+          pointerEvents="none"
+          className="absolute inset-0 flex-row items-center justify-center gap-2 rounded-full bg-green-500"
+          style={{ opacity, transform: [{ scale }] }}>
+          <Ionicons name="checkmark" size={18} color="white" />
+          <Text className="text-sm font-semibold text-white">Added</Text>
+        </Animated.View>
+      )}
+    </Button>
+  );
+}

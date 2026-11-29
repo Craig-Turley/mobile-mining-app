@@ -1,4 +1,6 @@
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '@/theme/theme-provider';
 import { Button } from '@/components/ui/button';
 import { useVideoImport } from '../lib/use-video-import';
 
@@ -7,6 +9,7 @@ type VideoImportModalProps = {
 };
 
 export function VideoImportModal({ onClose }: VideoImportModalProps) {
+  const { colors } = useAppTheme();
   const { videoName, subtitleName, error, busy, saving, canImport, close, pick, submit } =
     useVideoImport(onClose);
 
@@ -40,33 +43,30 @@ export function VideoImportModal({ onClose }: VideoImportModalProps) {
             </Text>
             <View className="flex-row gap-3">
               <Button
-                label="Photos"
-                icon="images-outline"
                 className="flex-1"
                 variant="secondary"
                 disabled={busy}
-                onPress={() => pick('photos')}
-              />
+                onPress={() => pick('photos')}>
+                <Ionicons name="images-outline" size={18} color={colors.foreground} />
+                <Text className="text-sm font-semibold text-foreground">Photos</Text>
+              </Button>
               <Button
-                label="Files"
-                icon="folder-outline"
                 className="flex-1"
                 variant="secondary"
                 disabled={busy}
-                onPress={() => pick('file')}
-              />
+                onPress={() => pick('file')}>
+                <Ionicons name="folder-outline" size={18} color={colors.foreground} />
+                <Text className="text-sm font-semibold text-foreground">Files</Text>
+              </Button>
             </View>
 
             <Text className="mb-2 mt-5 font-semibold text-foreground">Subtitles</Text>
             <Text className="mb-3 text-mutedForeground" numberOfLines={2}>
               {subtitleName ?? 'No subtitle file selected'}
             </Text>
-            <Button
-              label="Choose SRT file"
-              variant="secondary"
-              disabled={busy}
-              onPress={() => pick('subtitle')}
-            />
+            <Button variant="secondary" disabled={busy} onPress={() => pick('subtitle')}>
+              <Text className="text-sm font-semibold text-foreground">Choose SRT file</Text>
+            </Button>
 
             {error && (
               <Text accessibilityRole="alert" className="mt-4 text-destructive">
@@ -75,13 +75,20 @@ export function VideoImportModal({ onClose }: VideoImportModalProps) {
             )}
 
             <View className="mt-6 flex-row justify-end gap-3">
-              <Button label="Cancel" variant="secondary" disabled={busy} onPress={close} />
+              <Button variant="secondary" disabled={busy} onPress={close}>
+                <Text className="text-sm font-semibold text-foreground">Cancel</Text>
+              </Button>
               <Button
-                label={saving ? 'Importing…' : 'Import'}
-                loading={saving}
+                accessibilityLabel={saving ? 'Importing video' : 'Import'}
+                accessibilityState={{ busy: saving }}
                 disabled={!canImport}
-                onPress={submit}
-              />
+                onPress={submit}>
+                {saving ? (
+                  <ActivityIndicator />
+                ) : (
+                  <Text className="text-sm font-semibold text-primaryForeground">Import</Text>
+                )}
+              </Button>
             </View>
           </ScrollView>
         </View>

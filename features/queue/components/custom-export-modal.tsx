@@ -24,11 +24,7 @@ export function CustomExportModal({
 }: CustomExportModalProps) {
   const { colors } = useAppTheme();
 
-  const {
-    data: decks,
-    isLoading,
-    error,
-  } = useAppLiveQuery(allDecksQuery(), NOPQueryMapper, []);
+  const { data: decks, isLoading, error } = useAppLiveQuery(allDecksQuery(), NOPQueryMapper, []);
 
   const [userSelectedDeckId, setUserSelectedDeckId] = useState<number | null>(null);
 
@@ -67,7 +63,7 @@ export function CustomExportModal({
   return (
     <Modal
       visible={visible}
-      animationType='fade'
+      animationType="fade"
       transparent
       statusBarTranslucent
       presentationStyle="overFullScreen"
@@ -150,15 +146,17 @@ export function CustomExportModal({
                         accessibilityState={{
                           selected: isSelected,
                         }}
-                        className={`min-h-14 flex-row items-center px-4 py-3 ${index !== decks.length - 1 ? 'border-b border-border' : ''
-                          }`}
+                        className={`min-h-14 flex-row items-center px-4 py-3 ${
+                          index !== decks.length - 1 ? 'border-b border-border' : ''
+                        }`}
                         onPress={() => {
                           handleSelectDeck(deck.applicationId);
                         }}>
                         <Text
                           numberOfLines={2}
-                          className={`flex-1 text-base ${isSelected ? 'font-semibold text-primary' : 'text-foreground'
-                            }`}>
+                          className={`flex-1 text-base ${
+                            isSelected ? 'font-semibold text-primary' : 'text-foreground'
+                          }`}>
                           {deck.deckFormData.name}
                         </Text>
 
@@ -175,17 +173,13 @@ export function CustomExportModal({
 
           <View className="flex-row gap-3 border-t border-border px-5 py-4">
             <View className="flex-1">
-              <Button
-                label="Cancel"
-                variant="secondary"
-                disabled={isSubmitting}
-                onPress={handleClose}
-              />
+              <Button variant="secondary" disabled={isSubmitting} onPress={handleClose}>
+                <Text className="text-sm font-semibold text-foreground">Cancel</Text>
+              </Button>
             </View>
 
             <View className="flex-1">
               <Button
-                label={isSubmitting ? 'Exporting…' : 'Export'}
                 disabled={
                   selectedDeckId == null ||
                   decks == null ||
@@ -195,8 +189,11 @@ export function CustomExportModal({
                   error != null ||
                   !decks.some((deck) => deck.applicationId === selectedDeckId)
                 }
-                onPress={handleSubmit}
-              />
+                onPress={handleSubmit}>
+                <Text className="text-sm font-semibold text-primaryForeground">
+                  {isSubmitting ? 'Exporting…' : 'Export'}
+                </Text>
+              </Button>
             </View>
           </View>
 

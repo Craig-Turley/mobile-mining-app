@@ -1,12 +1,26 @@
-import React, { isValidElement, useCallback, useMemo, useRef, useState } from 'react';
-import { Dimensions, Modal, Pressable, StyleSheet, Text, View, type Insets } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type PressableProps,
+  type ViewProps,
+} from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { cn } from '@/utils/cn';
 
-type MenuPosition = {
-  top: number;
-  right: number;
-};
+type Anchor = { x: number; y: number; width: number; height: number };
 
 type AnchoredMenuProps = {
   children: React.ReactNode;
@@ -16,23 +30,29 @@ type AnchoredMenuProps = {
   enableHaptics?: boolean;
 };
 
-type AnchoredMenuTriggerProps = {
-  children: React.ReactNode;
-  className?: string;
-  hitSlop?: number | Insets;
-  accessibilityLabel?: string;
+type AnchoredMenuContextValue = {
+  triggerRef: React.RefObject<View | null>;
+  visible: boolean;
+  anchor: Anchor | null;
+  disabled: boolean;
+  menuWidth: number;
+  accessibilityLabel: string;
+  openMenu: () => void;
+  closeMenu: () => void;
+  runAction: (action: () => void) => void;
 };
 
-type AnchoredMenuItemProps = {
-  label: string;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
-  destructive?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-};
+const AnchoredMenuContext = createContext<AnchoredMenuContextValue | null>(null);
+
+function useAnchoredMenu() {
+  const context = useContext(AnchoredMenuContext);
+  if (!context) {
+    throw new Error('Anchored menu components must be used inside AnchoredMenu.');
+  }
+  return context;
+}
 
 const DEFAULT_MENU_WIDTH = 190;
-const MENU_ITEM_HEIGHT = 52;
 const SCREEN_PADDING = 12;
 const MENU_GAP = 4;
 
@@ -44,205 +64,217 @@ export function AnchoredMenu({
   enableHaptics = true,
 }: AnchoredMenuProps) {
   const triggerRef = useRef<View>(null);
-
+  const openRef = useRef(false);
+  const measurementId = useRef(0);
   const [visible, setVisible] = useState(false);
-  const [position, setPosition] = useState<MenuPosition>({
-    top: 0,
-    right: SCREEN_PADDING,
-  });
-
-  const childElements = useMemo(() => React.Children.toArray(children), [children]);
-
-  const trigger = childElements.find(
-    (child) => isValidElement(child) && child.type === AnchoredMenuTrigger
-  ) as React.ReactElement<AnchoredMenuTriggerProps> | undefined;
-
-  const items = childElements.filter(
-    (child) => isValidElement(child) && child.type === AnchoredMenuItem
-  ) as React.ReactElement<AnchoredMenuItemProps>[];
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
 
   const closeMenu = useCallback(() => {
+    openRef.current = false;
+    measurementId.current += 1;
     setVisible(false);
   }, []);
 
-  const playOpenHaptic = useCallback(() => {
-    if (!enableHaptics) {
-      return;
-    }
+  useEffect(() => {
+    if (disabled) closeMenu();
+  }, [disabled, closeMenu]);
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch((error: unknown) => {
-      if (__DEV__) {
-        console.warn('Menu haptic feedback is unavailable:', error);
-      }
-    });
-  }, [enableHaptics]);
+  useEffect(
+    () => () => {
+      openRef.current = false;
+      measurementId.current += 1;
+    },
+    []
+  );
 
   const openMenu = useCallback(() => {
-    if (disabled || visible) {
-      return;
-    }
+    if (disabled || openRef.current || !triggerRef.current) return;
 
-    triggerRef.current?.measureInWindow((x, y, width, height) => {
-      const screen = Dimensions.get('window');
-      const menuHeight = items.length * MENU_ITEM_HEIGHT;
-      const desiredTop = y + height + MENU_GAP;
+    openRef.current = true;
+    const id = ++measurementId.current;
+    triggerRef.current.measureInWindow((x, y, width, height) => {
+      if (!openRef.current || measurementId.current !== id) return;
 
-      const shouldOpenAbove = desiredTop + menuHeight > screen.height - SCREEN_PADDING;
-
-      const top = shouldOpenAbove
-        ? Math.max(SCREEN_PADDING, y - menuHeight - MENU_GAP)
-        : desiredTop;
-
-      const desiredRight = screen.width - (x + width);
-
-      const right = Math.max(
-        SCREEN_PADDING,
-        Math.min(desiredRight, screen.width - menuWidth - SCREEN_PADDING)
-      );
-
-      setPosition({ top, right });
+      setAnchor({ x, y, width, height });
       setVisible(true);
-      playOpenHaptic();
+
+      if (enableHaptics) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch((error: unknown) => {
+          if (__DEV__) console.warn('Menu haptic feedback is unavailable:', error);
+        });
+      }
     });
-  }, [disabled, items.length, menuWidth, playOpenHaptic, visible]);
+  }, [disabled, enableHaptics]);
 
   const runAction = useCallback(
     (action: () => void) => {
+      if (!openRef.current) return;
       closeMenu();
-
-      requestAnimationFrame(() => {
-        action();
-      });
+      requestAnimationFrame(action);
     },
     [closeMenu]
   );
 
-  if (!trigger) {
-    if (__DEV__) {
-      console.warn('AnchoredMenu requires an AnchoredMenuTrigger child.');
-    }
+  const value = useMemo<AnchoredMenuContextValue>(
+    () => ({
+      triggerRef,
+      visible,
+      anchor,
+      disabled,
+      menuWidth,
+      accessibilityLabel,
+      openMenu,
+      closeMenu,
+      runAction,
+    }),
+    [visible, anchor, disabled, menuWidth, accessibilityLabel, openMenu, closeMenu, runAction]
+  );
 
-    return null;
-  }
+  return <AnchoredMenuContext.Provider value={value}>{children}</AnchoredMenuContext.Provider>;
+}
 
-  const triggerProps = trigger.props;
+export function AnchoredMenuTrigger({
+  children,
+  className,
+  disabled = false,
+  hitSlop = 12,
+  accessibilityLabel,
+  accessibilityState,
+  onPress,
+  ...props
+}: PressableProps & { className?: string }) {
+  const menu = useAnchoredMenu();
+  const isDisabled = menu.disabled || !!disabled;
 
   return (
-    <>
-      <View ref={triggerRef} collapsable={false}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={triggerProps.accessibilityLabel ?? accessibilityLabel}
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          hitSlop={triggerProps.hitSlop ?? 12}
-          onPress={openMenu}
-          className={[
-            'items-center justify-center rounded-full',
-            'active:bg-muted/50',
-            disabled ? 'opacity-40' : '',
-            triggerProps.className ?? '',
-          ]
-            .filter(Boolean)
-            .join(' ')}>
-          {triggerProps.children}
-        </Pressable>
-      </View>
-
-      <Modal
-        visible={visible}
-        transparent
-        presentationStyle="overFullScreen"
-        statusBarTranslucent
-        onRequestClose={closeMenu}>
-        <View style={styles.modalRoot}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close menu"
-            onPress={closeMenu}
-            style={StyleSheet.absoluteFill}
-            className="bg-black/10"
-          />
-
-          <View
-            accessibilityRole="menu"
-            className="absolute overflow-hidden rounded-xl bg-background"
-            style={[
-              styles.menu,
-              {
-                top: position.top,
-                right: position.right,
-                width: menuWidth,
-              },
-            ]}>
-            {items.map((item, index) => {
-              const {
-                label,
-                icon,
-                destructive = false,
-                disabled: itemDisabled = false,
-                onPress,
-              } = item.props;
-
-              return (
-                <React.Fragment key={`${label}-${index}`}>
-                  {index > 0 ? <View className="mx-3 h-px bg-border" /> : null}
-
-                  <Pressable
-                    accessibilityRole="menuitem"
-                    accessibilityLabel={label}
-                    accessibilityState={{
-                      disabled: itemDisabled,
-                    }}
-                    disabled={itemDisabled}
-                    onPress={() => runAction(onPress)}
-                    className={[
-                      'min-h-[52px] flex-row items-center gap-3 px-4',
-                      'active:bg-muted/50',
-                      itemDisabled ? 'opacity-40' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}>
-                    {icon ? (
-                      <Ionicons
-                        name={icon}
-                        size={18}
-                        className={destructive ? 'text-destructive' : 'text-foreground'}
-                      />
-                    ) : null}
-
-                    <Text
-                      className={[
-                        'flex-1 text-[15px] font-medium',
-                        destructive ? 'text-destructive' : 'text-foreground',
-                      ].join(' ')}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                </React.Fragment>
-              );
-            })}
-          </View>
-        </View>
-      </Modal>
-    </>
+    <View ref={menu.triggerRef} collapsable={false}>
+      <Pressable
+        {...props}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? menu.accessibilityLabel}
+        accessibilityState={{ ...accessibilityState, disabled: isDisabled, expanded: menu.visible }}
+        disabled={isDisabled}
+        hitSlop={hitSlop}
+        onPress={(event) => {
+          if (isDisabled) return;
+          onPress?.(event);
+          if (!event.isDefaultPrevented()) menu.openMenu();
+        }}
+        className={cn(
+          'active:bg-muted/50 items-center justify-center rounded-full',
+          isDisabled && 'opacity-40',
+          className
+        )}>
+        {children}
+      </Pressable>
+    </View>
   );
 }
 
-/**
- * Marker component consumed by AnchoredMenu.
- * It is not rendered independently.
- */
-export function AnchoredMenuTrigger(_props: AnchoredMenuTriggerProps) {
-  return null;
+export function AnchoredMenuContent({
+  children,
+  className,
+  style,
+  onLayout,
+  ...props
+}: ViewProps & { className?: string }) {
+  const menu = useAnchoredMenu();
+  const window = useWindowDimensions();
+  const [measurement, setMeasurement] = useState<{ anchor: Anchor; height: number } | null>(null);
+  const { anchor } = menu;
+
+  if (!menu.visible || !anchor) return null;
+
+  const width = Math.min(menu.menuWidth, Math.max(0, window.width - SCREEN_PADDING * 2));
+  const maxHeight = Math.max(0, window.height - SCREEN_PADDING * 2);
+  const height = measurement?.anchor === anchor ? Math.min(measurement.height, maxHeight) : null;
+  const desiredTop = anchor.y + anchor.height + MENU_GAP;
+  const openAbove = height !== null && desiredTop + height > window.height - SCREEN_PADDING;
+  const top = Math.max(
+    SCREEN_PADDING,
+    Math.min(
+      openAbove ? anchor.y - (height ?? 0) - MENU_GAP : desiredTop,
+      window.height - SCREEN_PADDING - (height ?? 0)
+    )
+  );
+  const right = Math.max(
+    SCREEN_PADDING,
+    Math.min(window.width - (anchor.x + anchor.width), window.width - width - SCREEN_PADDING)
+  );
+
+  return (
+    <Modal
+      visible
+      transparent
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      onRequestClose={menu.closeMenu}>
+      <View style={styles.modalRoot}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
+          onPress={menu.closeMenu}
+          style={StyleSheet.absoluteFill}
+          className="bg-black/10"
+        />
+        <View
+          {...props}
+          accessibilityRole="menu"
+          accessibilityViewIsModal
+          className={cn('absolute overflow-hidden rounded-xl bg-background', className)}
+          style={[
+            styles.menu,
+            style,
+            { top, right, width, maxHeight, opacity: height === null ? 0 : 1 },
+          ]}
+          onLayout={(event) => {
+            const measuredHeight = event.nativeEvent.layout.height;
+            setMeasurement((previous) =>
+              previous?.anchor === anchor && previous.height === measuredHeight
+                ? previous
+                : { anchor, height: measuredHeight }
+            );
+            onLayout?.(event);
+          }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
 }
 
-/**
- * Marker component consumed by AnchoredMenu.
- * It is not rendered independently.
- */
-export function AnchoredMenuItem(_props: AnchoredMenuItemProps) {
-  return null;
+export function AnchoredMenuItem({
+  children,
+  className,
+  disabled = false,
+  accessibilityState,
+  onPress,
+  ...props
+}: PressableProps & { className?: string }) {
+  const menu = useAnchoredMenu();
+  const isDisabled = menu.disabled || !!disabled;
+
+  return (
+    <Pressable
+      {...props}
+      accessibilityRole="menuitem"
+      accessibilityState={{ ...accessibilityState, disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={(event) => {
+        if (isDisabled) return;
+        event.persist();
+        menu.runAction(() => onPress?.(event));
+      }}
+      className={cn(
+        'active:bg-muted/50 min-h-[52px] flex-row items-center gap-3 px-4',
+        isDisabled && 'opacity-40',
+        className
+      )}>
+      {children}
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -250,18 +282,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-
   menu: {
     position: 'absolute',
-
     shadowColor: '#000000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 12,
-
     elevation: 8,
   },
 });

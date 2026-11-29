@@ -6,7 +6,12 @@ import { cn } from '@/utils/cn';
 import { cssInterop, remapProps } from 'nativewind';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
+import {
+  AnchoredMenu,
+  AnchoredMenuContent,
+  AnchoredMenuItem,
+  AnchoredMenuTrigger,
+} from '@/components/ui/anchored-menu';
 import { getAppDefaultsQuery, setDefaultModelQuery } from '@/db/features/defaults/defaults.queries';
 import { useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 import { allModelsQuery, deleteModelQuery } from '@/db/features/models/models.queries';
@@ -26,7 +31,7 @@ cssInterop(Ionicons, {
   },
 });
 
-interface ModelsScreenProps { }
+interface ModelsScreenProps {}
 
 export const ModelsScreen: React.FC<ModelsScreenProps> = () => {
   const { data: models, isLoading } = useAppLiveQuery(allModelsQuery(), NOPQueryMapper);
@@ -123,18 +128,23 @@ const ModelRow: React.FC<{
           <Ionicons name="ellipsis-vertical" size={18} className="text-mutedForeground" />
         </AnchoredMenuTrigger>
 
-        <AnchoredMenuItem
-          icon="checkmark-circle-outline"
-          label="Set as default"
-          onPress={async () => setDefaultModelQuery(storedModel.applicationId)}
-        />
+        <AnchoredMenuContent>
+          <AnchoredMenuItem
+            accessibilityLabel="Set as default"
+            onPress={async () => setDefaultModelQuery(storedModel.applicationId)}>
+            <Ionicons name="checkmark-circle-outline" size={18} className="text-foreground" />
+            <Text className="flex-1 text-[15px] font-medium text-foreground">Set as default</Text>
+          </AnchoredMenuItem>
 
-        <AnchoredMenuItem
-          icon="trash-outline"
-          label="Delete"
-          destructive
-          onPress={async () => deleteModelQuery(storedModel.applicationId)}
-        />
+          <View className="mx-3 h-px bg-border" />
+
+          <AnchoredMenuItem
+            accessibilityLabel="Delete"
+            onPress={async () => deleteModelQuery(storedModel.applicationId)}>
+            <Ionicons name="trash-outline" size={18} className="text-destructive" />
+            <Text className="flex-1 text-[15px] font-medium text-destructive">Delete</Text>
+          </AnchoredMenuItem>
+        </AnchoredMenuContent>
       </AnchoredMenu>
     </View>
   );

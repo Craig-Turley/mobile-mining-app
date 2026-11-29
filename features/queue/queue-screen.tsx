@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { cssInterop } from 'nativewind';
-import { View, Text, FlatList, Alert } from 'react-native';
+import { ActivityIndicator, View, Text, FlatList, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { QueueItemWithModel } from '@/db/app/schema';
 import { NOPQueryMapper } from '@/db/hooks/use-query';
@@ -11,7 +11,12 @@ import {
   deleteFromQueueQuery,
 } from '@/db/features/queue/queue.queries';
 import { Button } from '@/components/ui/button';
-import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
+import {
+  AnchoredMenu,
+  AnchoredMenuContent,
+  AnchoredMenuItem,
+  AnchoredMenuTrigger,
+} from '@/components/ui/anchored-menu';
 import { cn } from '@/utils/cn';
 import { QueueToolbar } from './components/queue-toolbar';
 import { CustomExportModal } from './components/custom-export-modal';
@@ -65,16 +70,21 @@ export const QueueScreen: React.FC = () => {
         />
       )}
       {/* NativeTabs already applies the bottom safe area on Android. */}
-      <SafeAreaView style={{ flex: 0 }} >
+      <SafeAreaView style={{ flex: 0 }}>
         <View className="shrink-0 bg-background px-4 pb-4 pt-3">
           <Button
-            label="Export"
+            accessibilityLabel="Export"
             onPress={async () => {
               setIsModalOpen(true);
             }}
             disabled={isLoading || queuedItems.length === 0 || isExporting}
-            loading={isExporting}
-          />
+            accessibilityState={{ busy: isExporting }}>
+            {isExporting ? (
+              <ActivityIndicator />
+            ) : (
+              <Text className="text-sm font-semibold text-primaryForeground">Export</Text>
+            )}
+          </Button>
         </View>
       </SafeAreaView>
 
@@ -121,12 +131,14 @@ const QueueRow: React.FC<{ queItem: QueueItemWithModel }> = ({ queItem }) => {
           <Ionicons name="ellipsis-vertical" size={18} className="text-mutedForeground" />
         </AnchoredMenuTrigger>
 
-        <AnchoredMenuItem
-          icon="trash-outline"
-          label="Delete"
-          destructive
-          onPress={async () => deleteFromQueueQuery(queItem.applicationId)}
-        />
+        <AnchoredMenuContent>
+          <AnchoredMenuItem
+            accessibilityLabel="Delete"
+            onPress={async () => deleteFromQueueQuery(queItem.applicationId)}>
+            <Ionicons name="trash-outline" size={18} className="text-destructive" />
+            <Text className="flex-1 text-[15px] font-medium text-destructive">Delete</Text>
+          </AnchoredMenuItem>
+        </AnchoredMenuContent>
       </AnchoredMenu>
     </View>
   );

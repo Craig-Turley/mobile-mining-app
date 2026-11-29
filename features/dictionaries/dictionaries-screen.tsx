@@ -3,7 +3,12 @@ import { View, Text, FlatList } from 'react-native';
 import { cssInterop, remapProps } from 'nativewind';
 import { Ionicons } from '@expo/vector-icons';
 import { DictionariesToolbar } from './components/dictionaries-toolbar';
-import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
+import {
+  AnchoredMenu,
+  AnchoredMenuContent,
+  AnchoredMenuItem,
+  AnchoredMenuTrigger,
+} from '@/components/ui/anchored-menu';
 import { NOPMutationMapper, useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 import {
   deleteDictionaryByIdQuery,
@@ -75,15 +80,15 @@ const AnchoredSettings: React.FC<{
       <AnchoredMenuTrigger>
         <Ionicons name="ellipsis-vertical" size={18} className="text-mutedForeground" />
       </AnchoredMenuTrigger>
-      <AnchoredMenuItem
-        icon="trash-outline"
-        label="Delete"
-        destructive
-        disabled={disabled}
-        onPress={async () => {
-          deleteById(id);
-        }}
-      />
+      <AnchoredMenuContent>
+        <AnchoredMenuItem
+          accessibilityLabel="Delete"
+          disabled={disabled}
+          onPress={() => deleteById(id)}>
+          <Ionicons name="trash-outline" size={18} className="text-destructive" />
+          <Text className="flex-1 text-[15px] font-medium text-destructive">Delete</Text>
+        </AnchoredMenuItem>
+      </AnchoredMenuContent>
     </AnchoredMenu>
   );
 };

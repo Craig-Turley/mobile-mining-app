@@ -6,7 +6,12 @@ import { cssInterop, remapProps } from 'nativewind';
 import { Ionicons } from '@expo/vector-icons';
 import { NewDeckModalProvider } from './contexts/new-deck-modal-context';
 import { StoredDeck } from '@/db/app/schema';
-import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
+import {
+  AnchoredMenu,
+  AnchoredMenuContent,
+  AnchoredMenuItem,
+  AnchoredMenuTrigger,
+} from '@/components/ui/anchored-menu';
 import { allDecksQuery, deleteDeckQuery } from '@/db/features/decks/decks.queries';
 import { NOPMutationMapper, useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 
@@ -72,7 +77,9 @@ const DeckRow: React.FC<{ deck: StoredDeck }> = ({ deck }) => {
 
         <View className="flex-row items-center gap-2">
           <Text className="shrink text-mutedForeground" numberOfLines={1}>
-            {deck.deckFormData.description.length > 0 ? deck.deckFormData.description : 'No Description'}
+            {deck.deckFormData.description.length > 0
+              ? deck.deckFormData.description
+              : 'No Description'}
           </Text>
         </View>
 
@@ -100,12 +107,14 @@ const DeckRow: React.FC<{ deck: StoredDeck }> = ({ deck }) => {
           <Ionicons name="ellipsis-vertical" size={18} className="text-mutedForeground" />
         </AnchoredMenuTrigger>
 
-        <AnchoredMenuItem
-          icon="trash-outline"
-          label="Delete"
-          destructive
-          onPress={async () => deleteDeckQuery(deck.applicationId)}
-        />
+        <AnchoredMenuContent>
+          <AnchoredMenuItem
+            accessibilityLabel="Delete"
+            onPress={async () => deleteDeckQuery(deck.applicationId)}>
+            <Ionicons name="trash-outline" size={18} className="text-destructive" />
+            <Text className="flex-1 text-[15px] font-medium text-destructive">Delete</Text>
+          </AnchoredMenuItem>
+        </AnchoredMenuContent>
       </AnchoredMenu>
     </Pressable>
   );

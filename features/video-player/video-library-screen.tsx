@@ -9,7 +9,12 @@ import { useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 import { videosQuery } from '@/db/features/files/files.queries';
 import { deleteVideo, insertSubtitle } from '@/db/features/files/files.services';
 import { NOPQueryMapper } from '@/db/hooks/use-query';
-import { AnchoredMenu, AnchoredMenuItem, AnchoredMenuTrigger } from '@/components/ui/anchored-menu';
+import {
+  AnchoredMenu,
+  AnchoredMenuContent,
+  AnchoredMenuItem,
+  AnchoredMenuTrigger,
+} from '@/components/ui/anchored-menu';
 import { LocalMediaSource } from './lib/player-sources';
 import { cn } from '@/utils/cn';
 import { getFile } from '@/lib/file-system';
@@ -122,33 +127,40 @@ const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRo
           <Ionicons name="ellipsis-vertical" size={18} color={colors.mutedForeground} />
         </AnchoredMenuTrigger>
 
-        <AnchoredMenuItem
-          icon="remove-circle-outline"
-          label="Re-associate Subtitles"
-          onPress={async () => {
-            try {
-              const file = await getFile({ src: 'file' });
-              if (file === undefined) return;
-              await insertSubtitle(videoId, file);
-            } catch (error) {
-              Alert.alert(
-                'Subtitle error',
-                error instanceof Error
-                  ? error.message
-                  : 'There was an issue with the provided subtitle file'
-              );
-            }
-          }}
-        />
+        <AnchoredMenuContent>
+          <AnchoredMenuItem
+            accessibilityLabel="Re-associate Subtitles"
+            onPress={async () => {
+              try {
+                const file = await getFile({ src: 'file' });
+                if (file === undefined) return;
+                await insertSubtitle(videoId, file);
+              } catch (error) {
+                Alert.alert(
+                  'Subtitle error',
+                  error instanceof Error
+                    ? error.message
+                    : 'There was an issue with the provided subtitle file'
+                );
+              }
+            }}>
+            <Ionicons name="remove-circle-outline" size={18} color={colors.foreground} />
+            <Text className="flex-1 text-[15px] font-medium text-foreground">
+              Re-associate Subtitles
+            </Text>
+          </AnchoredMenuItem>
 
-        <AnchoredMenuItem
-          icon="trash-outline"
-          label="Delete"
-          destructive
-          onPress={async () => {
-            await deleteVideo(videoId);
-          }}
-        />
+          <View className="mx-3 h-px bg-border" />
+
+          <AnchoredMenuItem
+            accessibilityLabel="Delete"
+            onPress={async () => {
+              await deleteVideo(videoId);
+            }}>
+            <Ionicons name="trash-outline" size={18} color={colors.destructive} />
+            <Text className="flex-1 text-[15px] font-medium text-destructive">Delete</Text>
+          </AnchoredMenuItem>
+        </AnchoredMenuContent>
       </AnchoredMenu>
     </View>
   );

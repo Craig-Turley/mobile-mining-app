@@ -120,7 +120,10 @@ function mount(results, initialWord = 'root') {
   function nodes(node, type) {
     if (Array.isArray(node)) return node.flatMap((child) => nodes(child, type));
     if (!React.isValidElement(node)) return [];
-    return [...(node.type === type ? [node] : []), ...nodes(node.props.children, type)];
+    return [
+      ...(node.type === type || node.type?.name === type ? [node] : []),
+      ...nodes(node.props.children, type),
+    ];
   }
   function content(node) {
     if (Array.isArray(node)) return node.map(content).join('');
@@ -142,8 +145,12 @@ function mount(results, initialWord = 'root') {
       render();
     },
     button(label) {
+      if (label === 'Quick Add') {
+        const button = nodes(footer, 'QuickAddButton')[0];
+        return button && { ...button.props, onPress: button.props.onAdd };
+      }
       return [...nodes(footer, 'Button'), ...nodes(header, 'Touchable')].find(
-        (node) => (node.props.accessibilityLabel ?? node.props.label) === label
+        (node) => (node.props.accessibilityLabel ?? content(node)) === label
       )?.props;
     },
     custom() {
@@ -162,7 +169,7 @@ function mount(results, initialWord = 'root') {
     },
     backToWord() {
       nodes(tree, 'Button')
-        .find((node) => node.props.label === 'Back to selected word')
+        .find((node) => content(node) === 'Back to selected word')
         .props.onPress();
       render();
     },

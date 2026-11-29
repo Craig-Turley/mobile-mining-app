@@ -414,7 +414,6 @@ export default function YoutubeBrowserScreen() {
                 </Text>
               )}
               <Button
-                label="Play"
                 disabled={captions?.videoId !== videoId}
                 onPress={() => {
                   if (captions == null) return;
@@ -428,8 +427,9 @@ export default function YoutubeBrowserScreen() {
                       } satisfies YoutubeMediaSource),
                     },
                   });
-                }}
-              />
+                }}>
+                <Text className="text-sm font-semibold text-primaryForeground">Play</Text>
+              </Button>
             </View>
           </View>
         )}
