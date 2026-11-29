@@ -1,4 +1,3 @@
-
 export type ColorTokens = {
   background: string;
   foreground: string;
@@ -29,7 +28,7 @@ export type ColorTokens = {
   posAdj: string;
   posParticle: string;
   posAdv: string;
-}
+};
 
 export const lightColors: ColorTokens = {
   background: 'rgb(247, 248, 252)',
@@ -202,6 +201,5 @@ export const darkColors: ColorTokens = {
 //   posParticle: '#f9e2af',
 //   posAdv: '#94e2d5',
 // };
-
 
 export type ThemeName = 'light' | 'dark';

@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SubtitleCue } from '@/lib/subtitles';
 import { VideoContextValue } from '../contexts/video-screen-context';
 
-export function findCurrentSubtitleIndex(
-  subtitles: SubtitleCue[],
-  currentTime: number
-): number {
+export function findCurrentSubtitleIndex(subtitles: SubtitleCue[], currentTime: number): number {
   let left = 0;
   let right = subtitles.length - 1;
   let result = -1;
@@ -42,20 +39,13 @@ export type SubtitleContextValue = {
   repeatSubtitle: () => Promise<void>;
 };
 
-type SubtitlePlayer = Pick<
-  VideoContextValue,
-  'seekTo' | 'getTimestamp' | 'subscribeToTimeUpdates'
->;
+type SubtitlePlayer = Pick<VideoContextValue, 'seekTo' | 'getTimestamp' | 'subscribeToTimeUpdates'>;
 
 export function useSubtitlePlayback(
   player: SubtitlePlayer,
   subtitles: SubtitleCue[]
 ): SubtitleContextValue {
-  const {
-    seekTo,
-    getTimestamp,
-    subscribeToTimeUpdates,
-  } = player;
+  const { seekTo, getTimestamp, subscribeToTimeUpdates } = player;
 
   const [currentIndex, setCurrentIndex] = useState(-1);
 
@@ -72,9 +62,7 @@ export function useSubtitlePlayback(
     const update = (timestamp: number) => {
       if (cancelled) return;
 
-      setCurrentIndex(
-        findCurrentSubtitleIndex(subtitles, timestamp)
-      );
+      setCurrentIndex(findCurrentSubtitleIndex(subtitles, timestamp));
     };
 
     const unsubscribe = subscribeToTimeUpdates((timestamp) => {
@@ -94,11 +82,7 @@ export function useSubtitlePlayback(
       cancelled = true;
       unsubscribe();
     };
-  }, [
-    subtitles,
-    getTimestamp,
-    subscribeToTimeUpdates,
-  ]);
+  }, [subtitles, getTimestamp, subscribeToTimeUpdates]);
 
   const seekToSubtitle = useCallback(
     async (index: number) => {

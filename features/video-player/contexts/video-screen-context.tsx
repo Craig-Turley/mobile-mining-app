@@ -24,24 +24,21 @@ export type VideoContextValue = {
   pause: () => Promise<void>;
   seekTo: (seconds: number) => Promise<void>;
   getTimestamp: () => Promise<number>;
-  subscribeToTimeUpdates: (
-    listener: TimeUpdateListener
-  ) => () => void;
+  subscribeToTimeUpdates: (listener: TimeUpdateListener) => () => void;
 };
 
-export const VideoContext =
-  createContext<VideoContextValue | null>(null);
+export const VideoContext = createContext<VideoContextValue | null>(null);
 
 type VideoViewContextValue =
   | { type: 'local'; player: VideoPlayer }
   | {
-    type: 'youtube';
-    playerRef: RefObject<YoutubeIframeRef | null>;
-    videoId: string;
-    playRequested: boolean;
-    onReady: () => void;
-    onChangeState: (state: string) => void;
-  };
+      type: 'youtube';
+      playerRef: RefObject<YoutubeIframeRef | null>;
+      videoId: string;
+      playRequested: boolean;
+      onReady: () => void;
+      onChangeState: (state: string) => void;
+    };
 
 const VideoViewContext = createContext<VideoViewContextValue | null>(null);
 
@@ -59,16 +56,14 @@ export function useVideo() {
   const context = useContext(VideoContext);
 
   if (!context) {
-    throw new Error(
-      'useVideo must be used within a VideoProvider'
-    );
+    throw new Error('useVideo must be used within a VideoProvider');
   }
 
   return context;
 }
 
 type VideoScreenProviderProps = PropsWithChildren<{
-  source: MediaSource
+  source: MediaSource;
 }>;
 
 export function VideoScreenProvider({ children, source }: VideoScreenProviderProps) {
@@ -81,34 +76,20 @@ export function VideoScreenProvider({ children, source }: VideoScreenProviderPro
   }
 }
 
-
 type LocalProviderProps = PropsWithChildren<{
-  source: LocalMediaSource
+  source: LocalMediaSource;
 }>;
 
-export function LocalVideoProvider({
-  source,
-  children,
-}: LocalProviderProps) {
+export function LocalVideoProvider({ source, children }: LocalProviderProps) {
   const player = useVideoPlayer(buildFullPath(source.relativePath), (player) => {
     player.timeUpdateEventInterval = 0.1;
   });
 
-  const { isPlaying: playing } = useEvent(
-    player,
-    'playingChange',
-    { isPlaying: player.playing }
-  );
+  const { isPlaying: playing } = useEvent(player, 'playingChange', { isPlaying: player.playing });
 
-  const { status } = useEvent(
-    player,
-    'statusChange',
-    { status: player.status }
-  );
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
 
-  const [initialized, setInitialized] = useState(
-    player.status === 'readyToPlay'
-  );
+  const [initialized, setInitialized] = useState(player.status === 'readyToPlay');
 
   useEffect(() => {
     if (status === 'readyToPlay') {
@@ -116,9 +97,7 @@ export function LocalVideoProvider({
     }
   }, [status]);
 
-  const methods = useMemo<
-    Omit<VideoContextValue, 'playing' | 'ready'>
-  >(
+  const methods = useMemo<Omit<VideoContextValue, 'playing' | 'ready'>>(
     () => ({
       play: async () => {
         player.play();
@@ -137,9 +116,8 @@ export function LocalVideoProvider({
       },
 
       subscribeToTimeUpdates: (listener) => {
-        const subscription = player.addListener(
-          'timeUpdate',
-          ({ currentTime }) => listener(currentTime)
+        const subscription = player.addListener('timeUpdate', ({ currentTime }) =>
+          listener(currentTime)
         );
 
         return () => subscription.remove();
@@ -157,28 +135,20 @@ export function LocalVideoProvider({
     [initialized, playing, methods]
   );
 
-  const viewValue = useMemo<VideoViewContextValue>(
-    () => ({ type: 'local', player }),
-    [player]
-  );
+  const viewValue = useMemo<VideoViewContextValue>(() => ({ type: 'local', player }), [player]);
 
   return (
     <VideoContext.Provider value={value}>
-      <VideoViewContext.Provider value={viewValue}>
-        {children}
-      </VideoViewContext.Provider>
+      <VideoViewContext.Provider value={viewValue}>{children}</VideoViewContext.Provider>
     </VideoContext.Provider>
   );
 }
 
 type YoutubeProviderProps = PropsWithChildren<{
-  source: YoutubeMediaSource
+  source: YoutubeMediaSource;
 }>;
 
-export function YoutubeVideoProvider({
-  source,
-  children,
-}: YoutubeProviderProps) {
+export function YoutubeVideoProvider({ source, children }: YoutubeProviderProps) {
   const playerRef = useRef<YoutubeIframeRef>(null);
 
   const [initialized, setInitialized] = useState(false);
@@ -206,9 +176,7 @@ export function YoutubeVideoProvider({
     }
   }, []);
 
-  const methods = useMemo<
-    Omit<VideoContextValue, 'playing' | 'ready'>
-  >(
+  const methods = useMemo<Omit<VideoContextValue, 'playing' | 'ready'>>(
     () => ({
       play: async () => {
         setPlayRequested(true);
@@ -234,8 +202,7 @@ export function YoutubeVideoProvider({
           if (cancelled) return;
 
           try {
-            const timestamp =
-              await getPlayer().getCurrentTime();
+            const timestamp = await getPlayer().getCurrentTime();
 
             if (!cancelled) {
               listener(timestamp);
@@ -285,9 +252,7 @@ export function YoutubeVideoProvider({
 
   return (
     <VideoContext.Provider value={value}>
-      <VideoViewContext.Provider value={viewValue}>
-        {children}
-      </VideoViewContext.Provider>
+      <VideoViewContext.Provider value={viewValue}>{children}</VideoViewContext.Provider>
     </VideoContext.Provider>
   );
 }

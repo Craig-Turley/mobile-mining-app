@@ -36,7 +36,7 @@ cssInterop(Ionicons, {
   },
 });
 
-interface ScreenContentProps { }
+interface ScreenContentProps {}
 
 export const ModelCreateScreen: React.FC<ScreenContentProps> = () => {
   const { editModelFormData } = useLocalSearchParams<{
@@ -67,11 +67,11 @@ export const ModelCreateScreen: React.FC<ScreenContentProps> = () => {
     templates: parsedEditModelFormData
       ? parsedEditModelFormData.modelFormData.templates
       : [
-        createTemplateFormData(
-          0,
-          ModelFields.map(({ name }) => name)
-        ),
-      ],
+          createTemplateFormData(
+            0,
+            ModelFields.map(({ name }) => name)
+          ),
+        ],
   }));
 
   const availableFields = form.fields.map((field) => field.name);
@@ -119,7 +119,7 @@ export const ModelCreateScreen: React.FC<ScreenContentProps> = () => {
       />
 
       <KeyboardAvoidingView
-        className='flex-1 my-4'
+        className="my-4 flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
           className="flex-1 bg-background"

@@ -24,9 +24,8 @@ export function DatabaseProvider({ children }: Props) {
     return (
       <SafeAreaView
         edges={['top', 'bottom', 'left', 'right']}
-        className="flex-1 items-center justify-center px-6"
-      >
-        <Text className="text-center text-foreground font-bold text-2xl">
+        className="flex-1 items-center justify-center px-6">
+        <Text className="text-center text-2xl font-bold text-foreground">
           Database setup failed.
         </Text>
         {/*<Text className="text-center text-foreground">
@@ -43,11 +42,12 @@ export function DatabaseProvider({ children }: Props) {
     return (
       <SafeAreaView
         edges={['top', 'bottom', 'left', 'right']}
-        className="flex-1 items-center justify-center px-6"
-      >
+        className="flex-1 items-center justify-center px-6">
         <View className="items-center gap-3">
           <ActivityIndicator size="large" />
-          <Text className="text-center font-bold text-2xl text-foreground">Preparing database...</Text>
+          <Text className="text-center text-2xl font-bold text-foreground">
+            Preparing database...
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -58,7 +58,7 @@ export function DatabaseProvider({ children }: Props) {
 
 function DictionaryAttachProvider({ children }: Props) {
   const [status, setStatus] = useState<'attaching' | 'ready' | 'error'>('attaching');
-  const [error, setError] = useState<unknown>(null);
+  // const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,7 +70,7 @@ function DictionaryAttachProvider({ children }: Props) {
         if (!cancelled) setStatus('ready');
       } catch (e) {
         if (!cancelled) {
-          setError(e);
+          // setError(e);
           setStatus('error');
         }
       }
@@ -84,8 +84,7 @@ function DictionaryAttachProvider({ children }: Props) {
     return (
       <SafeAreaView
         edges={['top', 'bottom', 'left', 'right']}
-        className="flex-1 items-center justify-center px-6"
-      >
+        className="flex-1 items-center justify-center px-6">
         <View className="items-center gap-3">
           <Text className="text-center text-2xl font-bold text-foreground">
             Database setup failed.
@@ -102,11 +101,10 @@ function DictionaryAttachProvider({ children }: Props) {
     return (
       <SafeAreaView
         edges={['top', 'bottom', 'left', 'right']}
-        className="flex-1 items-center justify-center px-6"
-      >
+        className="flex-1 items-center justify-center px-6">
         <View className="items-center gap-3">
           <ActivityIndicator size="large" />
-          <Text className="text-center text-foreground text-2xl font-bold">
+          <Text className="text-center text-2xl font-bold text-foreground">
             Loading dictionaries...
           </Text>
         </View>

@@ -72,7 +72,6 @@ export function useQuery<TDbData, TData>(
     return () => {
       cancelled = true;
     };
-
   }, [enabled, ...deps]);
 
   const isCurrentResult =

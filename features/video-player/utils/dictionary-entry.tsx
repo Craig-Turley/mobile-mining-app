@@ -5,11 +5,11 @@ type Node =
   | string
   | Node[]
   | {
-    tag: string;
-    content?: Node;
-    href?: string;
-    path?: string;
-  };
+      tag: string;
+      content?: Node;
+      href?: string;
+      path?: string;
+    };
 
 function Ruby({ base, reading }: { base: React.ReactNode; reading: React.ReactNode }) {
   return (

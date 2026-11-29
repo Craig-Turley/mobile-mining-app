@@ -1,10 +1,4 @@
-import {
-  createContext,
-  PropsWithChildren,
-  useContext,
-  useEffect,
-  useRef,
-} from 'react';
+import { createContext, PropsWithChildren, useContext, useEffect } from 'react';
 import { SubtitleCue } from '@/lib/subtitles';
 import { useVideo } from './video-screen-context';
 import { useSubtitlePlayback } from '../lib/use-subtitles';
@@ -32,11 +26,10 @@ export type SubtitleContextValue = {
 };
 
 type SubtitlePlayerProviderProps = PropsWithChildren<{
-  source: MediaSource
+  source: MediaSource;
 }>;
 
-const SubtitleContext =
-  createContext<SubtitleContextValue | null>(null);
+const SubtitleContext = createContext<SubtitleContextValue | null>(null);
 
 export function SubtitlePlayerProvider({ source, children }: SubtitlePlayerProviderProps) {
   const video = useVideo();

@@ -6,7 +6,7 @@ export type LocalMediaSource = {
 
 /**
  * @type captions: JSON.stringify(YoutubeCaptions)
- * @type videoId: string 
+ * @type videoId: string
  */
 export type YoutubeMediaSource = {
   type: 'youtube';
