@@ -90,9 +90,11 @@ const VideoRow = ({ videoId, videoName, relativePath }: VideoRowProps) => {
   const { colors } = useAppTheme();
 
   return (
-    <View className="flex-row items-start gap-3 rounded-2xl bg-surface p-2.5">
+    <View className="flex-row items-center overflow-hidden rounded-2xl border border-border bg-surface">
       <Pressable
-        className="min-w-0 flex-1 gap-2"
+        className="active:bg-background/40 min-h-16 min-w-0 flex-1 flex-row items-center gap-3 p-3"
+        accessibilityRole="button"
+        accessibilityLabel={`Play ${videoName}`}
         onPress={() => {
           router.push({
             pathname: '/video-player',
@@ -105,14 +107,18 @@ const VideoRow = ({ videoId, videoName, relativePath }: VideoRowProps) => {
             },
           });
         }}>
-        <Text className="w-full text-foreground" numberOfLines={1} ellipsizeMode="tail">
+        <Text
+          className="flex-1 text-base font-semibold text-foreground"
+          numberOfLines={1}
+          ellipsizeMode="tail">
           {videoName}
         </Text>
       </Pressable>
 
       <AnchoredMenu>
         <AnchoredMenuTrigger
-          className="shrink-0"
+          className="mr-2 h-12 w-12"
+          hitSlop={0}
           accessibilityLabel={`Open actions for ${videoName}`}>
           <Ionicons name="ellipsis-vertical" size={18} color={colors.mutedForeground} />
         </AnchoredMenuTrigger>
