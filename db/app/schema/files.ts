@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { uniqueIndex, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 export const subtitles = sqliteTable('subtitles', {
   id: integer('id').primaryKey(),
@@ -16,14 +16,14 @@ export const videos = sqliteTable(
     id: integer('id').primaryKey(),
     name: text('name').notNull(),
     relativePath: text('relative_path').notNull(),
-    subtitleId: integer('subtitle_id').references(() => subtitles.id, {
-      onDelete: 'set null',
-    }),
+    subtitleId: integer('subtitle_id')
+      .references(() => subtitles.id)
+      .notNull(),
     createdAt: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [index('idx_videos_subtitle_id').on(table.subtitleId)]
+  (table) => [uniqueIndex('idx_videos_subtitle_id').on(table.subtitleId)]
 );
 
 export const subtitlesRelations = relations(subtitles, ({ one }) => ({

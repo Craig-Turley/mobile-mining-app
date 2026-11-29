@@ -42,7 +42,6 @@ export const VideoLibraryScreen: React.FC = () => {
             renderItem={(v) => (
               <VideoRow
                 videoId={v.item.id}
-                videoSubtitleId={v.item.subtitle_id}
                 videoName={v.item.name}
                 relativePath={v.item.relative_path}
               />
@@ -83,12 +82,11 @@ const YoutubeButton: React.FC = () => {
 
 interface VideoRowProps extends ViewProps {
   videoId: number;
-  videoSubtitleId: number | null;
   videoName: string;
   relativePath: string;
 }
 
-const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRowProps) => {
+const VideoRow = ({ videoId, videoName, relativePath }: VideoRowProps) => {
   const { colors } = useAppTheme();
 
   return (
@@ -110,14 +108,6 @@ const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRo
         <Text className="w-full text-foreground" numberOfLines={1} ellipsizeMode="tail">
           {videoName}
         </Text>
-
-        <View className="flex-row items-center gap-1 self-start rounded-full border border-primary px-1.5 py-0.5">
-          <Ionicons name="document" size={20} color={colors.primary} />
-
-          <Text className="text-[9px] uppercase text-primary">
-            {videoSubtitleId !== null ? 'Captions' : 'No Captions'}
-          </Text>
-        </View>
       </Pressable>
 
       <AnchoredMenu>

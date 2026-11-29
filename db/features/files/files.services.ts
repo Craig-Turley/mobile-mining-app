@@ -17,7 +17,7 @@ type FileEntry = {
 };
 
 export type VideoFileEntry = FileEntry & {
-  subtitle_id: number | null;
+  subtitle_id: number;
 };
 
 export type SubtitleFileEntry = FileEntry;
@@ -30,11 +30,9 @@ export async function deleteVideo(videoId: number) {
   }
   deleteFile(video.relativePath);
 
-  if (video.subtitledId !== null) {
-    const [subtitle] = await deleteSubtitleQuery(video.subtitledId);
-    if (subtitle) {
-      deleteFile(subtitle.relativePath);
-    }
+  const [subtitle] = await deleteSubtitleQuery(video.subtitledId);
+  if (subtitle) {
+    deleteFile(subtitle.relativePath);
   }
 }
 
@@ -47,7 +45,7 @@ export async function deleteSubtitles(subtitleId: number) {
 
 export async function insertVideo(
   file: InsertFileEntry,
-  subtitleFile: InsertFileEntry,
+  subtitleFile: InsertFileEntry
 ): Promise<VideoFileEntry> {
   await validateSubtitleFile(subtitleFile);
   const id = createLocalId();
@@ -75,7 +73,7 @@ export async function insertVideo(
 
     return { id, name, relative_path: video.localPath, subtitle_id: subtitleId };
   } catch (error) {
-    cleanupCopiedFiles(copiedPaths);
+    cleanupFiles(copiedPaths);
     throw error;
   }
 }
@@ -98,8 +96,19 @@ export async function insertSubtitle(
     'srt'
   );
 
+  let previousPath: string | undefined;
   try {
-    return appDb.transaction((tx) => {
+    previousPath = appDb.transaction((tx) => {
+      const [video] = tx
+        .select({ subtitleId: videos.subtitleId })
+        .from(videos)
+        .where(eq(videos.id, videoId))
+        .all();
+
+      if (!video) {
+        throw new Error(`Video with id ${videoId} was not found`);
+      }
+
       tx.insert(subtitles)
         .values({
           id,
@@ -108,39 +117,36 @@ export async function insertSubtitle(
         })
         .run();
 
-      const [updatedVideo] = tx
-        .update(videos)
+      tx.update(videos)
         .set({
           subtitleId: id,
         })
         .where(eq(videos.id, videoId))
-        .returning({
-          id: videos.id,
-        })
+        .run();
+
+      const [previous] = tx
+        .delete(subtitles)
+        .where(eq(subtitles.id, video.subtitleId))
+        .returning({ relativePath: subtitles.relativePath })
         .all();
-
-      if (!updatedVideo) {
-        throw new Error(`Video with id ${videoId} was not found`);
-      }
-
-      return {
-        id,
-        name,
-        relative_path: result.localPath,
-      };
+      return previous?.relativePath;
     });
   } catch (error) {
-    cleanupCopiedFiles([result.localPath]);
+    cleanupFiles([result.localPath]);
     throw error;
   }
+
+  // Do not roll back a successful replacement if removing the old file fails.
+  if (previousPath) cleanupFiles([previousPath]);
+  return { id, name, relative_path: result.localPath };
 }
 
-function cleanupCopiedFiles(paths: string[]) {
+function cleanupFiles(paths: string[]) {
   for (const path of paths) {
     try {
       deleteFile(path);
     } catch (error) {
-      console.warn('Could not clean up imported file', path, error);
+      console.warn('Could not delete file', path, error);
     }
   }
 }

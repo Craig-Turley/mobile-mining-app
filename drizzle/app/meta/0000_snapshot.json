@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4213f20e-fc25-487a-a6f9-5cc8422f159a",
+  "id": "f28df92e-dd31-4b4c-bddb-2d9a9133c513",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "subtitles": {
@@ -71,7 +71,7 @@
           "name": "subtitle_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "created_at": {
@@ -103,7 +103,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

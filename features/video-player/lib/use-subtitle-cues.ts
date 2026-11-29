@@ -61,10 +61,6 @@ export function useParseSubtitlesCues(source: MediaSource): ParseSubtitleCuesRes
             throw new Error('Video not found.');
           }
 
-          if (video.subtitle_id == null) {
-            throw new Error('Video has no associated subtitles.');
-          }
-
           const [subtitle] = await subtitleByIdQuery(video.subtitle_id);
 
           if (!subtitle) {

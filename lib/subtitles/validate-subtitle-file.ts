@@ -23,7 +23,7 @@ export async function validateSubtitleFile(file: InsertFileEntry) {
         !Number.isFinite(cue.start) ||
         !Number.isFinite(cue.end) ||
         cue.start < 0 ||
-        cue.end <= cue.start ||
+        cue.end < cue.start ||
         !cue.text.trim()
     )
   ) {
