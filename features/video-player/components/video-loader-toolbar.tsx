@@ -1,26 +1,11 @@
 import { useAppTheme } from '@/theme/theme-provider';
 import { Stack } from 'expo-router';
-import { getFile } from '@/lib/file-system';
-import { insertVideo } from '@/db/features/files/files.services';
+import { useState } from 'react';
+import { VideoImportModal } from './video-import-modal';
 
 export function VideoLoaderToolbar() {
   const { colors } = useAppTheme();
-
-  const uploadHelper = async (src: 'file' | 'photos') => {
-    const file = await getFile({ src });
-    if (file === undefined) {
-      console.log('undefined file on upload');
-      return;
-    }
-
-    try {
-      const result = await insertVideo(file);
-      console.log(result);
-    } catch (e) {
-      console.log('errored on insertion of file', e);
-      alert('There was an error saving your video. Please check permissions and try again');
-    }
-  };
+  const [importVisible, setImportVisible] = useState(false);
 
   return (
     <>
@@ -43,15 +28,11 @@ export function VideoLoaderToolbar() {
       />
 
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="plus">
-          <Stack.Toolbar.MenuAction icon="folder" onPress={() => uploadHelper('file')}>
-            Files
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="photo" onPress={() => uploadHelper('photos')}>
-            Photos
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
+        <Stack.Toolbar.Button icon="plus" onPress={() => setImportVisible(true)}>
+          Import video
+        </Stack.Toolbar.Button>
       </Stack.Toolbar>
+      {importVisible && <VideoImportModal onClose={() => setImportVisible(false)} />}
     </>
   );
 }

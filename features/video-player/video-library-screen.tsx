@@ -126,13 +126,17 @@ const VideoRow = ({ videoId, videoSubtitleId, videoName, relativePath }: VideoRo
           icon="remove-circle-outline"
           label="Re-associate Subtitles"
           onPress={async () => {
-            const file = await getFile({ src: 'file' });
-            if (file === undefined) return;
-
             try {
+              const file = await getFile({ src: 'file' });
+              if (file === undefined) return;
               await insertSubtitle(videoId, file);
-            } catch {
-              Alert.alert('There was an issue with the provided subtitle file');
+            } catch (error) {
+              Alert.alert(
+                'Subtitle error',
+                error instanceof Error
+                  ? error.message
+                  : 'There was an issue with the provided subtitle file'
+              );
             }
           }}
         />

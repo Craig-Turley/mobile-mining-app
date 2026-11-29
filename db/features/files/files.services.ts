@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { appDb } from '@/db/app/client';
 import { subtitles, videos } from '@/db/app/schema';
 import { eq } from 'drizzle-orm';
+import { validateSubtitleFile } from '@/lib/subtitles/validate-subtitle-file';
 
 export type InsertFileEntry = ImagePicker.ImagePickerAsset | DocumentPicker.DocumentPickerAsset;
 
@@ -44,35 +45,39 @@ export async function deleteSubtitles(subtitleId: number) {
   deleteFile(subtitle.relativePath);
 }
 
-// TODO: figure out the below functions
-export async function insertVideo(file: InsertFileEntry): Promise<VideoFileEntry> {
+export async function insertVideo(
+  file: InsertFileEntry,
+  subtitleFile: InsertFileEntry,
+): Promise<VideoFileEntry> {
+  await validateSubtitleFile(subtitleFile);
   const id = createLocalId();
   const name = getFileName(file);
-  const subtitleId = null;
+  const subtitleName = getFileName(subtitleFile);
+  const subtitleId = createLocalId();
+  const copiedPaths: string[] = [];
 
-  const result = saveFile(
-    {
-      id,
-      name,
-      uri: file.uri,
-    },
-    'videos',
-    'mp4'
-  );
+  try {
+    const video = saveFile({ id, name, uri: file.uri }, 'videos', 'mp4');
+    copiedPaths.push(video.localPath);
+    const subtitle = saveFile(
+      { id: subtitleId, name: subtitleName, uri: subtitleFile.uri },
+      'subtitles',
+      'srt'
+    );
+    copiedPaths.push(subtitle.localPath);
 
-  await appDb.insert(videos).values({
-    id,
-    name,
-    relativePath: result.localPath,
-    subtitleId,
-  });
+    appDb.transaction((tx) => {
+      tx.insert(subtitles)
+        .values({ id: subtitleId, name: subtitleName, relativePath: subtitle.localPath })
+        .run();
+      tx.insert(videos).values({ id, name, relativePath: video.localPath, subtitleId }).run();
+    });
 
-  return {
-    id,
-    name,
-    relative_path: result.localPath,
-    subtitle_id: subtitleId,
-  };
+    return { id, name, relative_path: video.localPath, subtitle_id: subtitleId };
+  } catch (error) {
+    cleanupCopiedFiles(copiedPaths);
+    throw error;
+  }
 }
 
 export async function insertSubtitle(
@@ -81,6 +86,7 @@ export async function insertSubtitle(
 ): Promise<SubtitleFileEntry> {
   const id = createLocalId();
   const name = getFileName(file);
+  await validateSubtitleFile(file);
 
   const result = saveFile(
     {
@@ -92,33 +98,51 @@ export async function insertSubtitle(
     'srt'
   );
 
-  return appDb.transaction(async (tx) => {
-    await tx.insert(subtitles).values({
-      id,
-      name,
-      relativePath: result.localPath,
+  try {
+    return appDb.transaction((tx) => {
+      tx.insert(subtitles)
+        .values({
+          id,
+          name,
+          relativePath: result.localPath,
+        })
+        .run();
+
+      const [updatedVideo] = tx
+        .update(videos)
+        .set({
+          subtitleId: id,
+        })
+        .where(eq(videos.id, videoId))
+        .returning({
+          id: videos.id,
+        })
+        .all();
+
+      if (!updatedVideo) {
+        throw new Error(`Video with id ${videoId} was not found`);
+      }
+
+      return {
+        id,
+        name,
+        relative_path: result.localPath,
+      };
     });
+  } catch (error) {
+    cleanupCopiedFiles([result.localPath]);
+    throw error;
+  }
+}
 
-    const [updatedVideo] = await tx
-      .update(videos)
-      .set({
-        subtitleId: id,
-      })
-      .where(eq(videos.id, videoId))
-      .returning({
-        id: videos.id,
-      });
-
-    if (!updatedVideo) {
-      throw new Error(`Video with id ${videoId} was not found`);
+function cleanupCopiedFiles(paths: string[]) {
+  for (const path of paths) {
+    try {
+      deleteFile(path);
+    } catch (error) {
+      console.warn('Could not clean up imported file', path, error);
     }
-
-    return {
-      id,
-      name,
-      relative_path: result.localPath,
-    };
-  });
+  }
 }
 
 function getFileName(file: InsertFileEntry): string {

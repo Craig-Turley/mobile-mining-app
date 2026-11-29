@@ -24,11 +24,12 @@ export async function getDictionaryFile() {
   return file;
 }
 
-export async function getFile({ src }: { src: 'file' | 'photos' }) {
+export async function getFile({ src, type }: { src: 'file' | 'photos'; type?: string | string[] }) {
   let result;
 
   if (src === 'file') {
     result = await DocumentPicker.getDocumentAsync({
+      type,
       copyToCacheDirectory: true,
       multiple: false,
     });
@@ -65,7 +66,12 @@ export function saveFile(file: FileData, filePath: FilePath, extensionFallback: 
   const source = new File(file.uri);
   const dest = new File(directory, destinationName);
 
-  source.copy(dest);
+  try {
+    source.copy(dest);
+  } catch (error) {
+    if (dest.exists) dest.delete();
+    throw error;
+  }
 
   return {
     id: file.id,
