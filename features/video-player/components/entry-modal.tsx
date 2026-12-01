@@ -23,6 +23,7 @@ import { insertIntoQueueQuery } from '@/db/features/queue/queue.queries';
 import { CustomAddModal } from './custom-add-modal';
 import { NOPQueryMapper, useQuery } from '@/db/hooks/use-query';
 import {
+  hasDictionaryQuery,
   lookupExpressionQuery,
   lookupTokenQuery,
 } from '@/db/features/dictionaries/dictionaries.queries';
@@ -34,6 +35,7 @@ import { Ruby, RubyText } from '@/components/ui/ruby';
 import { getDictionaryStyles } from '@/lib/dictionaries/cache';
 import { resolveDictionaryAsset } from '@/lib/dictionaries/assets';
 import { mapStoredTermToEntry, type Entry } from '@/lib/entry';
+import { router } from 'expo-router';
 
 interface EntryModalProps extends BottomSheetModalProps {
   token: Token | null;
@@ -59,6 +61,12 @@ export const EntryBottomSheetModal = forwardRef<
   } | null>(null);
 
   const currentLookup = internalLookup?.token === token ? internalLookup : null;
+
+  const {
+    data: hasDictionaries,
+    isLoading: isDictionariesLoading,
+    error: dictionariesError,
+  } = useAppLiveQuery(hasDictionaryQuery(), (rows) => rows.length > 0);
 
   const { data: lookupResult, isLoading } = useQuery(
     async () => ({
@@ -351,7 +359,11 @@ export const EntryBottomSheetModal = forwardRef<
               <Text className="text-sm font-semibold text-foreground">Back to selected word</Text>
             </Button>
           )}
-          {isLoading ? (
+          {!isDictionariesLoading && !dictionariesError && !hasDictionaries ? (
+            <View className="flex-1 items-center justify-center gap-4 p-4">
+              <Text className="text-center text-foreground">No dictionaries detected. Please download a compatible dictionary to start viewing defintions</Text>
+            </View>
+          ) : isLoading ? (
             <Text className="text-foreground" />
           ) : token && activeEntry != null ? (
             renderedEntry

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, Text, FlatList, Linking, Alert } from 'react-native';
 import { cssInterop, remapProps } from 'nativewind';
 import { Ionicons } from '@expo/vector-icons';
 import { DictionariesToolbar } from './components/dictionaries-toolbar';
@@ -18,6 +18,8 @@ import { NOPQueryMapper } from '@/db/hooks/use-query';
 import { StoredDictionary } from '@/db/dictionaries/schema';
 import { useMutation } from '@/db/hooks/use-mutation';
 import { cn } from '@/utils/cn';
+import { NoDictionaries } from './components/no-dictionaries';
+import { Button } from '@/components/ui/button';
 
 remapProps(FlatList, {
   className: 'style',
@@ -37,20 +39,37 @@ export const DictionariesScreen = () => {
     NOPQueryMapper
   );
 
+  const hasDictionaries = dictionaries.length > 0;
+
+  const openGorakuWebsite = async () => {
+    try {
+      await Linking.openURL('https://goraku.app/dictionaries');
+    } catch {
+      Alert.alert('Unable to open website', 'Please visit https://goraku.app/dictionaries in your browser.');
+    }
+  };
+
   return (
     <View className="flex-1 bg-background">
       <DictionariesToolbar />
       {isDictionariesLoading ? (
         <Text className="text-foreground">Loading...</Text>
-      ) : (
+      ) : hasDictionaries ? (
         <FlatList
-          data={dictionaries ?? []}
+          data={dictionaries}
           contentInsetAdjustmentBehavior="automatic"
           className="flex-1"
           contentContainerClassName="p-3"
           renderItem={({ item }) => <DictionaryRow dictionary={item} />}
           keyExtractor={(item) => String(item.id)}
         />
+      ) : (
+        <View className="flex-1 items-center justify-center gap-4 p-4">
+          <Text className="text-center text-foreground">No dictionaries detected. Please visit the Goraku website to find compatible dictionaries!</Text>
+          <Button accessibilityRole="link" onPress={openGorakuWebsite}>
+            <Text className="font-semibold text-primaryForeground">Visit Goraku</Text>
+          </Button>
+        </View>
       )}
     </View>
   );
