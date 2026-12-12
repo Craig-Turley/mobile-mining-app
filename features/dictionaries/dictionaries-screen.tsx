@@ -18,7 +18,6 @@ import { NOPQueryMapper } from '@/db/hooks/use-query';
 import { StoredDictionary } from '@/db/dictionaries/schema';
 import { useMutation } from '@/db/hooks/use-mutation';
 import { cn } from '@/utils/cn';
-import { NoDictionaries } from './components/no-dictionaries';
 import { Button } from '@/components/ui/button';
 
 remapProps(FlatList, {
@@ -45,7 +44,10 @@ export const DictionariesScreen = () => {
     try {
       await Linking.openURL('https://goraku.app/dictionaries');
     } catch {
-      Alert.alert('Unable to open website', 'Please visit https://goraku.app/dictionaries in your browser.');
+      Alert.alert(
+        'Unable to open website',
+        'Please visit https://goraku.app/dictionaries in your browser.'
+      );
     }
   };
 
@@ -65,7 +67,10 @@ export const DictionariesScreen = () => {
         />
       ) : (
         <View className="flex-1 items-center justify-center gap-4 p-4">
-          <Text className="text-center text-foreground">No dictionaries detected. Please visit the Goraku website to find compatible dictionaries!</Text>
+          <Text className="text-center text-foreground">
+            No dictionaries detected. Please visit the Goraku website to find compatible
+            dictionaries!
+          </Text>
           <Button accessibilityRole="link" onPress={openGorakuWebsite}>
             <Text className="font-semibold text-primaryForeground">Visit Goraku</Text>
           </Button>

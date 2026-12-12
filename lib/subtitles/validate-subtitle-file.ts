@@ -3,7 +3,10 @@ import { parseSubtitles } from './subtitles';
 import { InsertFileEntry } from '@/db/features/files/files.services';
 
 export async function validateSubtitleFile(file: InsertFileEntry) {
-  if (!file.uri.toLowerCase().endsWith('.srt')) {
+  // Document picker content URIs may have no extension; prefer the selected file's name.
+  const filename =
+    ('name' in file && file.name) || ('fileName' in file && file.fileName) || file.uri;
+  if (!filename.toLowerCase().endsWith('.srt')) {
     throw new Error('Please choose an SRT subtitle file.');
   }
 

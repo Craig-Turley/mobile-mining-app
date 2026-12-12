@@ -26,6 +26,6 @@ export function createExpoSaveAsAdapter(options: ExpoSaveAsOptions = {}): SaveAs
       intermediates: true,
     });
 
-    file.write(data);
+    await file.write(data);
   };
 }

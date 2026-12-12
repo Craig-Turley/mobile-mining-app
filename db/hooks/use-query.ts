@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type UseQueryResult<TData> = {
   data: TData | null;
@@ -26,10 +26,22 @@ export function useQuery<TDbData, TData>(
   const { enabled = true } = options;
 
   const queryFnRef = useRef(queryFn);
-  queryFnRef.current = queryFn;
-
   const mapResultRef = useRef(mapResult);
-  mapResultRef.current = mapResult;
+
+  useLayoutEffect(() => {
+    queryFnRef.current = queryFn;
+    mapResultRef.current = mapResult;
+  }, [queryFn, mapResult]);
+
+  // Callers pass inline arrays. Keep a value-compared snapshot so the effect has
+  // a fixed dependency list without refetching merely because the array is new.
+  const [queryDeps, setQueryDeps] = useState<React.DependencyList>(() => [...deps]);
+  if (
+    queryDeps.length !== deps.length ||
+    queryDeps.some((dep, index) => !Object.is(dep, deps[index]))
+  ) {
+    setQueryDeps([...deps]);
+  }
 
   const [result, setResult] = useState<{
     deps: React.DependencyList;
@@ -51,7 +63,7 @@ export function useQuery<TDbData, TData>(
 
         if (!cancelled) {
           setResult({
-            deps: [...deps],
+            deps: [...queryDeps],
             data: mappedData,
             error: null,
           });
@@ -59,7 +71,7 @@ export function useQuery<TDbData, TData>(
       } catch (error) {
         if (!cancelled) {
           setResult({
-            deps: [...deps],
+            deps: [...queryDeps],
             data: null,
             error,
           });
@@ -72,7 +84,7 @@ export function useQuery<TDbData, TData>(
     return () => {
       cancelled = true;
     };
-  }, [enabled, ...deps]);
+  }, [enabled, queryDeps]);
 
   const isCurrentResult =
     result !== null &&

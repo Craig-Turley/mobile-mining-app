@@ -1,10 +1,15 @@
 import { useAppTheme } from '@/theme/theme-provider';
 import React, { forwardRef } from 'react';
-import { StyleSheet, TextInput as RNTextInput, type TextInputProps } from 'react-native';
+import {
+  StyleSheet,
+  TextInput as RNTextInput,
+  type TextInputInstance,
+  type TextInputProps,
+} from 'react-native';
 
 type Props = TextInputProps;
 
-export const TextInput = forwardRef<RNTextInput, Props>(
+export const TextInput = forwardRef<TextInputInstance, Props>(
   ({ style, multiline = false, placeholderTextColor, ...props }, ref) => {
     const { colors } = useAppTheme();
 

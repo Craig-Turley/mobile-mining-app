@@ -90,7 +90,7 @@ function runtime(os = 'ios') {
         return { dynamic: value };
       },
     },
-    '@react-navigation/native': { ...baseThemes, ThemeProvider: 'NavigationThemeProvider' },
+    'expo-router/react-navigation': { ...baseThemes, ThemeProvider: 'NavigationThemeProvider' },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     'expo-system-ui': {
       setBackgroundColorAsync: async (value) => {
@@ -299,8 +299,12 @@ test('native build defaults and startup backgrounds agree with the default runti
     normalizeColor(config.backgroundColor),
     normalizeColor(getAppTheme(DEFAULT_THEME).colors.background)
   );
+  const splashPlugin = config.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen'
+  );
+  assert.ok(splashPlugin, 'startup splash configuration must use the SDK 58 plugin');
   assert.equal(
-    normalizeColor(config.splash.backgroundColor),
+    normalizeColor(splashPlugin[1].backgroundColor),
     normalizeColor(config.backgroundColor)
   );
 });

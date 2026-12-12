@@ -4,7 +4,7 @@ import { useAppLiveQuery } from '@/db/hooks/use-app-live-query';
 import { NOPQueryMapper } from '@/db/hooks/use-query';
 import { useAppTheme } from '@/theme/theme-provider';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 interface CustomAddModalProps {
@@ -26,26 +26,32 @@ export function CustomAddModal({
 
   const { data: models, isLoading, error } = useAppLiveQuery(allModelsQuery(), NOPQueryMapper, []);
 
-  const [selectedModelId, setSelectedModelId] = useState<number | null>(
-    initialModelApplicationId ?? null
-  );
+  const [selection, setSelection] = useState<{
+    models: typeof models;
+    visible: boolean;
+    initialModelApplicationId: typeof initialModelApplicationId;
+    id: number | null;
+  }>(() => ({ models, visible, initialModelApplicationId, id: null }));
+  const selectionIsCurrent =
+    selection.models === models &&
+    selection.visible === visible &&
+    selection.initialModelApplicationId === initialModelApplicationId;
 
-  useEffect(() => {
-    if (!visible || models == null) {
-      return;
-    }
+  // Reopening or refreshing the model list resets the selection before rendering children.
+  if (!selectionIsCurrent) {
+    setSelection({ models, visible, initialModelApplicationId, id: null });
+  }
 
-    const initialModelExists =
-      initialModelApplicationId != null &&
-      models.some((model) => model.applicationId === initialModelApplicationId);
+  const selectedModelId =
+    models?.find((model) => selectionIsCurrent && model.applicationId === selection.id)
+      ?.applicationId ??
+    models?.find((model) => model.applicationId === initialModelApplicationId)?.applicationId ??
+    models?.[0]?.applicationId ??
+    null;
 
-    if (initialModelExists) {
-      setSelectedModelId(initialModelApplicationId);
-      return;
-    }
-
-    setSelectedModelId(models[0]?.applicationId ?? null);
-  }, [visible, initialModelApplicationId, models]);
+  const setSelectedModelId = (id: number) => {
+    setSelection({ models, visible, initialModelApplicationId, id });
+  };
 
   const handleClose = () => {
     if (isSubmitting) {

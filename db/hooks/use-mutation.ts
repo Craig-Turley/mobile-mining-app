@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 type UseMutationResult<TData, TVariables> = {
   data: TData | null;
@@ -15,10 +15,12 @@ export function useMutation<TMutationData, TData, TVariables>(
   mapResult: (data: TMutationData) => TData
 ): UseMutationResult<TData, TVariables> {
   const mutationFnRef = useRef(mutationFn);
-  mutationFnRef.current = mutationFn;
-
   const mapResultRef = useRef(mapResult);
-  mapResultRef.current = mapResult;
+
+  useLayoutEffect(() => {
+    mutationFnRef.current = mutationFn;
+    mapResultRef.current = mapResult;
+  }, [mutationFn, mapResult]);
 
   const [data, setData] = useState<TData | null>(null);
   const [error, setError] = useState<unknown>(null);

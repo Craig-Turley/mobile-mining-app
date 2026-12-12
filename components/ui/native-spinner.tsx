@@ -1,18 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 
 export function NativeSpinner() {
-  const spin = useRef(new Animated.Value(0)).current;
+  const [spin] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    Animated.loop(
+    const animation = Animated.loop(
       Animated.timing(spin, {
         toValue: 1,
         duration: 900,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
+    animation.start();
+    return () => animation.stop();
   }, [spin]);
 
   const rotate = spin.interpolate({
@@ -31,7 +33,6 @@ export function NativeSpinner() {
           borderColor: '#ccc',
           borderTopColor: '#333',
         },
-        ,
         { transform: [{ rotate }] },
       ]}
     />

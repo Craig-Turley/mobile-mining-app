@@ -33,6 +33,7 @@ export interface DictionaryRenderOptions {
 }
 
 type Child = LayoutNode | string;
+type MutableTextStyle = { -readonly [K in keyof TextStyle]: TextStyle[K] };
 
 export function renderDefinition(
   definition: Extract<StoredDefinition, { type: 'content' }>,
@@ -45,7 +46,10 @@ export function renderDefinition(
 }
 
 function textStyle(ancestors: LayoutNode[], annotation = false): TextStyle {
-  const style: TextStyle = { fontSize: annotation ? 10 : 16, lineHeight: annotation ? 14 : 24 };
+  const style: MutableTextStyle = {
+    fontSize: annotation ? 10 : 16,
+    lineHeight: annotation ? 14 : 24,
+  };
   for (const node of ancestors) {
     if (node.computed) {
       Object.assign(style, node.computed.text);

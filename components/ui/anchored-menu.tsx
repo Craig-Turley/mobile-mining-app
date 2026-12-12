@@ -16,6 +16,7 @@ import {
   useWindowDimensions,
   type PressableProps,
   type ViewProps,
+  type ViewInstance,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { cn } from '@/utils/cn';
@@ -31,7 +32,7 @@ type AnchoredMenuProps = {
 };
 
 type AnchoredMenuContextValue = {
-  triggerRef: React.RefObject<View | null>;
+  setTrigger: (instance: ViewInstance | null) => void;
   visible: boolean;
   anchor: Anchor | null;
   disabled: boolean;
@@ -63,11 +64,18 @@ export function AnchoredMenu({
   accessibilityLabel = 'Open menu',
   enableHaptics = true,
 }: AnchoredMenuProps) {
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<ViewInstance>(null);
   const openRef = useRef(false);
   const measurementId = useRef(0);
   const [visible, setVisible] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
+
+  const setTrigger = useCallback((instance: ViewInstance | null) => {
+    triggerRef.current = instance;
+  }, []);
+
+  // Reset this component's state before rendering children, not in an effect.
+  if (disabled && visible) setVisible(false);
 
   const closeMenu = useCallback(() => {
     openRef.current = false;
@@ -76,8 +84,11 @@ export function AnchoredMenu({
   }, []);
 
   useEffect(() => {
-    if (disabled) closeMenu();
-  }, [disabled, closeMenu]);
+    if (disabled) {
+      openRef.current = false;
+      measurementId.current += 1;
+    }
+  }, [disabled]);
 
   useEffect(
     () => () => {
@@ -117,8 +128,8 @@ export function AnchoredMenu({
 
   const value = useMemo<AnchoredMenuContextValue>(
     () => ({
-      triggerRef,
-      visible,
+      setTrigger,
+      visible: visible && !disabled,
       anchor,
       disabled,
       menuWidth,
@@ -127,7 +138,17 @@ export function AnchoredMenu({
       closeMenu,
       runAction,
     }),
-    [visible, anchor, disabled, menuWidth, accessibilityLabel, openMenu, closeMenu, runAction]
+    [
+      setTrigger,
+      visible,
+      anchor,
+      disabled,
+      menuWidth,
+      accessibilityLabel,
+      openMenu,
+      closeMenu,
+      runAction,
+    ]
   );
 
   return <AnchoredMenuContext.Provider value={value}>{children}</AnchoredMenuContext.Provider>;
@@ -143,22 +164,28 @@ export function AnchoredMenuTrigger({
   onPress,
   ...props
 }: PressableProps & { className?: string }) {
-  const menu = useAnchoredMenu();
-  const isDisabled = menu.disabled || !!disabled;
+  const {
+    setTrigger,
+    disabled: menuDisabled,
+    accessibilityLabel: menuAccessibilityLabel,
+    visible,
+    openMenu,
+  } = useAnchoredMenu();
+  const isDisabled = menuDisabled || !!disabled;
 
   return (
-    <View ref={menu.triggerRef} collapsable={false}>
+    <View ref={setTrigger} collapsable={false}>
       <Pressable
         {...props}
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? menu.accessibilityLabel}
-        accessibilityState={{ ...accessibilityState, disabled: isDisabled, expanded: menu.visible }}
+        accessibilityLabel={accessibilityLabel ?? menuAccessibilityLabel}
+        accessibilityState={{ ...accessibilityState, disabled: isDisabled, expanded: visible }}
         disabled={isDisabled}
         hitSlop={hitSlop}
         onPress={(event) => {
           if (isDisabled) return;
           onPress?.(event);
-          if (!event.isDefaultPrevented()) menu.openMenu();
+          if (!event.isDefaultPrevented()) openMenu();
         }}
         className={cn(
           'active:bg-muted/50 items-center justify-center rounded-full',

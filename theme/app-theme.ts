@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, type Theme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, type Theme } from 'expo-router/react-navigation';
 import { darkColors, lightColors, type ColorTokens, type ThemeName } from './colors';
 
 // Dark is the only exposed choice for now. Keep all appearance outputs derived from it.

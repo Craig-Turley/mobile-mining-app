@@ -45,6 +45,15 @@ test('accepts a valid SRT file', async () => {
   assert.equal(cues[0].start, 1);
 });
 
+test('validates picker filenames for content URIs and falls back to the URI when unnamed', async () => {
+  const validate = validator(validSrt);
+  assert.equal((await validate({ name: 'captions.SRT', uri: 'content://documents/42' })).length, 1);
+  assert.equal((await validate({ fileName: 'captions.srt', uri: 'file:///picker/42' })).length, 1);
+  assert.equal((await validate({ uri: 'file:///captions.srt' })).length, 1);
+  await assert.rejects(validate({ uri: 'file:///captions.txt' }), /SRT/);
+  await assert.rejects(validate({ name: 'captions.txt', uri: 'content://documents/42' }), /SRT/);
+});
+
 test('rejects unsupported extensions, empty files, and invalid timing', async () => {
   await assert.rejects(validator(validSrt)({ ...subtitle, name: 'subtitle.txt' }), /SRT/);
   await assert.rejects(validator('')(subtitle), /valid start and end times/);
@@ -66,6 +75,17 @@ function service({ validationError, copyFailure, databaseFailure, missingVideo =
       const previous = [...rows];
       try {
         const result = callback({
+          select() {
+            return {
+              from() {
+                return {
+                  where() {
+                    return { all: () => (missingVideo ? [] : [{ subtitleId: 1 }]) };
+                  },
+                };
+              },
+            };
+          },
           insert(table) {
             return {
               values(value) {

@@ -3,6 +3,7 @@ import YoutubePlayer from 'react-native-youtube-iframe';
 import { VideoView } from 'expo-video';
 import { ActivityIndicator, View } from 'react-native';
 import { useVideo, useVideoView } from '../contexts/video-screen-context';
+import { YOUTUBE_PLAYBACK_BRIDGE } from '../lib/youtube-playback-bridge';
 
 export default function VideoPlayer() {
   const context = useVideoView();
@@ -20,17 +21,33 @@ export default function VideoPlayer() {
           allowsPictureInPicture
         />
       ) : width > 0 ? (
-        <YoutubePlayer
-          ref={context.playerRef}
-          videoId={context.videoId}
-          width={width}
-          height={(width * 9) / 16}
-          play={context.playRequested}
-          onReady={context.onReady}
-          onChangeState={context.onChangeState}
-        />
+        <YoutubeVideoView context={context} width={width} />
       ) : null}
     </View>
+  );
+}
+
+function YoutubeVideoView({
+  context: { playerRef, videoId, playRequested, onReady, onChangeState },
+  width,
+}: {
+  context: Extract<ReturnType<typeof useVideoView>, { type: 'youtube' }>;
+  width: number;
+}) {
+  return (
+    <YoutubePlayer
+      ref={playerRef}
+      videoId={videoId}
+      width={width}
+      height={(width * 9) / 16}
+      play={playRequested}
+      onReady={onReady}
+      onChangeState={onChangeState}
+      webViewProps={{
+        injectedJavaScriptBeforeContentLoaded: YOUTUBE_PLAYBACK_BRIDGE,
+        injectedJavaScript: YOUTUBE_PLAYBACK_BRIDGE,
+      }}
+    />
   );
 }
 

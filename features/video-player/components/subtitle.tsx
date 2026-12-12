@@ -1,4 +1,4 @@
-import { PropsWithChildren, useCallback, useEffect, useState } from 'react';
+import { PropsWithChildren, useEffect, useState } from 'react';
 import { View, Text, LayoutChangeEvent, Pressable } from 'react-native';
 import { secondsToTime, SubtitleCue } from '@/lib/subtitles';
 import { cn } from '@/utils/cn';
@@ -15,29 +15,36 @@ export interface SubtitleProps extends PropsWithChildren {
 
 export default function Subtitle({ cue, active, onLayout }: SubtitleProps) {
   const { seekTo } = useVideo();
-  const [tokens, setTokens] = useState<Token[]>([]);
+  const [tokenResult, setTokenResult] = useState<{ text: string; tokens: Token[] } | null>(null);
+  const tokens = tokenResult?.text === cue.text ? tokenResult.tokens : [];
   const { setToken } = useEntryModal();
 
-  // TODO: handle error case of unparsable subtitles
-  const tokenize = useCallback(async () => {
-    const tokenList = await getTokens(cue.text);
-    if (tokenList == null) {
-      console.log(`error parsing cue with id ${cue.id}`);
-      return;
+  useEffect(() => {
+    let cancelled = false;
+
+    async function tokenize() {
+      try {
+        const tokenList = await getTokens(cue.text);
+        if (cancelled) return;
+        if (tokenList == null) {
+          console.log(`error parsing cue with id ${cue.id}`);
+          return;
+        }
+
+        const cleaned = tokenList
+          .filter((t) => t.surface_form.trim().length > 0)
+          .map((t) => ({ ...t, reading: katakanaToHiragana(t.reading) }));
+        setTokenResult({ text: cue.text, tokens: cleaned });
+      } catch (error) {
+        if (!cancelled) console.warn(`Error parsing cue with id ${cue.id}`, error);
+      }
     }
 
-    const cleaned = tokenList
-      .filter((t) => t.surface_form.trim().length > 0) // drop whitespace-only tokens
-      .map((t) => ({ ...t, reading: katakanaToHiragana(t.reading) }));
-    setTokens(cleaned);
+    void tokenize();
+    return () => {
+      cancelled = true;
+    };
   }, [cue.id, cue.text]);
-
-  // NOTE: the flatlist that holds these components takes care of the rendering when
-  // it needs to be mounted so we're not hammering the cpu with unnessarcy tokenize calls
-  // (i think)
-  useEffect(() => {
-    tokenize();
-  }, [tokenize]);
 
   const renderToken = (token: Token, index: number) => (
     <Text key={index} className={`${getTokenColor(token)}`} onPress={() => setToken(token)}>

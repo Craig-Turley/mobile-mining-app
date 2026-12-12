@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { Appearance, View } from 'react-native';
-import { ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
+import { ThemeProvider as NavigationThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import type { ColorTokens, ThemeName } from './colors';

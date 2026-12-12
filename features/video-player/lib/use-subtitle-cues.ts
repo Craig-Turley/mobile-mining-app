@@ -27,10 +27,13 @@ export function useParseSubtitlesCues(source: MediaSource): ParseSubtitleCuesRes
     result: ParseSubtitleCuesResult;
   }>(() => ({ sourceKey, result: LOADING_RESULT }));
 
+  // Clear a previous source's result before children render, including A → B → A changes.
+  if (state.sourceKey !== sourceKey) {
+    setState({ sourceKey, result: LOADING_RESULT });
+  }
+
   useEffect(() => {
     let cancelled = false;
-
-    setState({ sourceKey, result: LOADING_RESULT });
 
     async function load(): Promise<SubtitleCue[]> {
       switch (type) {

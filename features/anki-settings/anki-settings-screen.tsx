@@ -1,8 +1,7 @@
 import React, { ComponentProps } from 'react';
-import { View, Text, ViewProps, Pressable } from 'react-native';
+import { View, Text, ViewProps, Pressable, type TextProps } from 'react-native';
 import { AnkiSettingsToolbar } from './components/anki-settings-toolbar';
 import { cn } from '@/utils/cn';
-import { TextProps } from 'react-native/Libraries/Text/Text';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { cssInterop } from 'nativewind';

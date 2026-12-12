@@ -68,7 +68,7 @@ function DictionaryAttachProvider({ children }: Props) {
         await attachAndBuildViews();
         initializeCssCache(await getDictionariesQuery());
         if (!cancelled) setStatus('ready');
-      } catch (e) {
+      } catch {
         if (!cancelled) {
           // setError(e);
           setStatus('error');

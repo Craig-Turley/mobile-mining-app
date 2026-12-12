@@ -32,7 +32,7 @@ export function createGlossaryMedia() {
       const filename = `dictionary-${exportKey(`${entry.dictionary}\0${assetPath}\0${exportKey(bytes)}`)}${extension}`;
       const file = new File(directory, filename);
       file.create();
-      file.write(bytes);
+      await file.write(bytes);
       media = { filename, uri: file.uri };
       files.set(uri, media);
     }

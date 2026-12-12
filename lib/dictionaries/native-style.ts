@@ -4,6 +4,9 @@ import type { ComponentNode } from './dictionary-content.types';
 import type { StyleEnvironment } from './css';
 import { cssDiagnostic } from './diagnostics';
 
+// React Native style types are readonly; these fresh objects are built before rendering.
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
 export interface ComputedStyle {
   display: string;
   whiteSpace: string;
@@ -440,14 +443,14 @@ export function computeNativeStyle(
   const color =
     cssColor(values.color ?? env.color, String(parent?.text.color ?? env.color)) ?? env.color;
   values.color = color;
-  const text: TextStyle = {
+  const text: Mutable<TextStyle> = {
     fontSize: size,
     color,
     fontWeight: 'normal',
     fontStyle: 'normal',
     textAlign: 'left',
   };
-  const box: ViewStyle = {};
+  const box: Mutable<ViewStyle> = {};
   if (display === 'flex' || display === 'inline-flex') box.flexDirection = 'row';
   // Native Text scales fonts automatically; scale font-relative box lengths to match.
   const scale = env.fontScale ?? 1;

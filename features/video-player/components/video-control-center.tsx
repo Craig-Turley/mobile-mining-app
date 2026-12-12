@@ -11,9 +11,16 @@ type ControlButtonProps = {
   onPress?: () => void;
   variant?: 'plain' | 'outline' | 'primary';
   iconClassName?: string;
+  accessibilityLabel?: string;
 };
 
-const ControlButton = ({ icon, onPress, variant = 'plain', iconClassName }: ControlButtonProps) => {
+const ControlButton = ({
+  icon,
+  onPress,
+  variant = 'plain',
+  iconClassName,
+  accessibilityLabel,
+}: ControlButtonProps) => {
   const variants = {
     plain: {
       button: '',
@@ -33,6 +40,8 @@ const ControlButton = ({ icon, onPress, variant = 'plain', iconClassName }: Cont
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       className={`items-center justify-center rounded-full p-5 ${styles.button}`}
       onPress={onPress}>
       <Ionicons name={icon} size={28} className={iconClassName ?? styles.icon} />
@@ -59,6 +68,7 @@ export default function VideoPlayerControlCenter({
 
       <ControlButton
         icon={playing ? 'pause' : 'play'}
+        accessibilityLabel={playing ? 'Pause video' : 'Play video'}
         variant="primary"
         onPress={playing ? pause : play}
       />

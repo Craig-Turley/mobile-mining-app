@@ -35,7 +35,6 @@ import { Ruby, RubyText } from '@/components/ui/ruby';
 import { getDictionaryStyles } from '@/lib/dictionaries/cache';
 import { resolveDictionaryAsset } from '@/lib/dictionaries/assets';
 import { mapStoredTermToEntry, type Entry } from '@/lib/entry';
-import { router } from 'expo-router';
 
 interface EntryModalProps extends BottomSheetModalProps {
   token: Token | null;
@@ -199,7 +198,7 @@ export const EntryBottomSheetModal = forwardRef<
       console.log('Quick add submit error');
       throw err;
     }
-  }, [defaults?.modelApplicationId, activeEntry]);
+  }, [defaults, activeEntry]);
 
   const renderHandle = useCallback(
     (handleProps: BottomSheetHandleProps) => (
@@ -361,7 +360,10 @@ export const EntryBottomSheetModal = forwardRef<
           )}
           {!isDictionariesLoading && !dictionariesError && !hasDictionaries ? (
             <View className="flex-1 items-center justify-center gap-4 p-4">
-              <Text className="text-center text-foreground">No dictionaries detected. Please download a compatible dictionary to start viewing defintions</Text>
+              <Text className="text-center text-foreground">
+                No dictionaries detected. Please download a compatible dictionary to start viewing
+                defintions
+              </Text>
             </View>
           ) : isLoading ? (
             <Text className="text-foreground" />
@@ -391,8 +393,8 @@ export const EntryBottomSheetModal = forwardRef<
 // Success feedback belongs to this action rather than the shared button container.
 function QuickAddButton({ onAdd, disabled }: { onAdd: () => Promise<void>; disabled: boolean }) {
   const [showSuccess, setShowSuccess] = useState(false);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.9)).current;
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [scale] = useState(() => new Animated.Value(0.9));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   const submitting = useRef(false);

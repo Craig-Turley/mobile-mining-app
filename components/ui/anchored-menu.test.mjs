@@ -108,7 +108,8 @@ function mount({
     for (const effect of effects) effect();
     return tree;
   }
-  function root() {
+  function root(updates = {}) {
+    Object.assign(rootProps, updates);
     render('AnchoredMenu', { children: 'children', ...rootProps });
   }
   function find(node, predicate) {
@@ -120,11 +121,12 @@ function mount({
     return { isDefaultPrevented: () => false, persist() {} };
   }
   root();
-  contexts[0].value.triggerRef.current = {
+  const trigger = render('AnchoredMenuTrigger', { children: 'trigger' });
+  trigger.props.ref({
     measureInWindow(callback) {
       measure = () => callback(...anchor);
     },
-  };
+  });
 
   return {
     render,
@@ -134,6 +136,7 @@ function mount({
     window,
     context: () => contexts[0].value,
     haptics: () => haptics,
+    finishMeasurement: () => measure?.(),
     open() {
       const trigger = render('AnchoredMenuTrigger', { children: 'trigger' });
       find(trigger, (node) => node.type === 'Pressable').props.onPress(event());
@@ -255,5 +258,45 @@ test('a caller can prevent opening from the trigger press handler', () => {
       isDefaultPrevented: () => prevented,
     });
   assert.equal(menu.context().visible, false);
-  assert.equal(menu.context().triggerRef.current != null, true);
+  assert.equal(typeof trigger.props.ref, 'function');
+});
+
+test('disabling an open menu hides it immediately and re-enabling does not reopen it', () => {
+  const menu = mount();
+  menu.open();
+  assert.equal(menu.context().visible, true);
+
+  menu.root({ disabled: true });
+  assert.equal(menu.context().visible, false);
+  assert.equal(menu.render('AnchoredMenuContent'), null);
+
+  menu.root({ disabled: false });
+  assert.equal(menu.context().visible, false);
+  menu.open();
+  assert.equal(menu.context().visible, true);
+});
+
+test('disabling a menu invalidates an outstanding measurement', () => {
+  const menu = mount();
+  const trigger = menu.render('AnchoredMenuTrigger');
+  menu.find(trigger, (node) => node.type === 'Pressable').props.onPress(menu.event());
+
+  menu.root({ disabled: true });
+  menu.root({ disabled: false });
+  menu.finishMeasurement();
+  menu.root();
+
+  assert.equal(menu.context().visible, false);
+  assert.equal(menu.haptics(), 0);
+  menu.open();
+  assert.equal(menu.context().visible, true);
+});
+
+test('detaching the trigger prevents measuring and opening it', () => {
+  const menu = mount();
+  const trigger = menu.render('AnchoredMenuTrigger');
+  trigger.props.ref(null);
+  menu.open();
+  assert.equal(menu.context().visible, false);
+  assert.equal(menu.haptics(), 0);
 });

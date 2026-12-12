@@ -5,7 +5,6 @@ import {
   RefObject,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -89,13 +88,13 @@ export function LocalVideoProvider({ source, children }: LocalProviderProps) {
 
   const { status } = useEvent(player, 'statusChange', { status: player.status });
 
-  const [initialized, setInitialized] = useState(player.status === 'readyToPlay');
-
-  useEffect(() => {
-    if (status === 'readyToPlay') {
-      setInitialized(true);
-    }
-  }, [status]);
+  const [initializedPlayer, setInitializedPlayer] = useState<VideoPlayer | null>(() =>
+    player.status === 'readyToPlay' ? player : null
+  );
+  const initialized = initializedPlayer === player || status === 'readyToPlay';
+  if (status === 'readyToPlay' && initializedPlayer !== player) {
+    setInitializedPlayer(player);
+  }
 
   const methods = useMemo<Omit<VideoContextValue, 'playing' | 'ready'>>(
     () => ({
@@ -108,6 +107,8 @@ export function LocalVideoProvider({ source, children }: LocalProviderProps) {
       },
 
       seekTo: async (seconds) => {
+        // Expo Video exposes absolute seeking through this native player's mutable property.
+        // eslint-disable-next-line react-hooks/immutability
         player.currentTime = seconds;
       },
 
@@ -152,8 +153,14 @@ export function YoutubeVideoProvider({ source, children }: YoutubeProviderProps)
   const playerRef = useRef<YoutubeIframeRef>(null);
 
   const [initialized, setInitialized] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [playRequested, setPlayRequested] = useState(false);
+  const [playback, setPlayback] = useState({
+    reportedPlaying: false,
+    requestedPlaying: false,
+    pending: false,
+  });
+  const playRequested = playback.requestedPlaying;
+  // Let another tap reverse an outstanding command, including during buffering.
+  const playing = playback.pending ? playRequested : playback.reportedPlaying;
   const onReady = useCallback(() => setInitialized(true), []);
 
   const getPlayer = useCallback(() => {
@@ -165,25 +172,26 @@ export function YoutubeVideoProvider({ source, children }: YoutubeProviderProps)
   }, []);
 
   const onChangeState = useCallback((state: string) => {
-    setPlaying(state === 'playing');
-
-    if (state === 'playing') {
-      setPlayRequested(true);
-    }
-
-    if (state === 'paused' || state === 'ended') {
-      setPlayRequested(false);
-    }
+    if (state !== 'playing' && state !== 'paused' && state !== 'ended') return;
+    const reportedPlaying = state === 'playing';
+    setPlayback((previous) => {
+      // An older state notification must not cancel a newer custom-control command.
+      if (previous.pending && reportedPlaying !== previous.requestedPlaying) {
+        return { ...previous, reportedPlaying };
+      }
+      // Once acknowledged, native iframe controls become authoritative again.
+      return { reportedPlaying, requestedPlaying: reportedPlaying, pending: false };
+    });
   }, []);
 
   const methods = useMemo<Omit<VideoContextValue, 'playing' | 'ready'>>(
     () => ({
       play: async () => {
-        setPlayRequested(true);
+        setPlayback((previous) => ({ ...previous, requestedPlaying: true, pending: true }));
       },
 
       pause: async () => {
-        setPlayRequested(false);
+        setPlayback((previous) => ({ ...previous, requestedPlaying: false, pending: true }));
       },
 
       seekTo: async (seconds) => {

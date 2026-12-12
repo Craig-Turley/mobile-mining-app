@@ -93,11 +93,19 @@ function mount(results, initialWord = 'root') {
       },
     },
     '@/db/features/dictionaries/dictionaries.queries': {
+      hasDictionaryQuery: () => 'dictionaries',
       lookupTokenQuery: async (value) => results[value.base_form] ?? [],
-      lookupExpressionQuery: async (word) => results[word] ?? [],
+      lookupExpressionQuery: async ([word]) => results[word] ?? [],
     },
     '@/db/hooks/use-app-live-query': {
-      useAppLiveQuery: () => ({ data: { modelApplicationId: 7 }, isLoading: false, error: null }),
+      useAppLiveQuery: (query, mapResult) => ({
+        data:
+          query === 'dictionaries'
+            ? mapResult([{ title: 'Dictionary' }])
+            : { modelApplicationId: 7 },
+        isLoading: false,
+        error: null,
+      }),
     },
     '@/db/features/defaults/defaults.queries': { getAppDefaultsQuery: () => {} },
     '../lib/render-entry-modal': {

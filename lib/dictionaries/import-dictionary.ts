@@ -122,7 +122,7 @@ async function installDictionary(uri: string) {
   destination.parentDirectory.create({ intermediates: true, idempotent: true });
   // Record intent before moving, so startup can recover a move without registration.
   const receipt = new File(staging, 'install.pending.json');
-  receipt.write(JSON.stringify({ title: index.title }));
+  await receipt.write(JSON.stringify({ title: index.title }));
   receipt.move(new File(staging, 'install.json'));
 
   try {

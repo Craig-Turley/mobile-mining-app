@@ -1,90 +1,26 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { setImmediate as tick } from 'node:timers/promises';
 import test from 'node:test';
-import vm from 'node:vm';
 import React from 'react';
-import ts from 'typescript';
+import { hookRuntime } from '../../../utils/testing/hook-runtime.mjs';
 
-const require = createRequire(import.meta.url);
-
-function load(relative, imports) {
-  const output = ts.transpileModule(readFileSync(new URL(relative, import.meta.url), 'utf8'), {
-    fileName: relative,
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  const module = { exports: {} };
-  new vm.Script(`(function(require, module, exports) { ${output}\n})`).runInThisContext()(
-    (name) => imports[name] ?? require(name),
-    module,
-    module.exports
-  );
-  return module.exports;
-}
-
-// Exercise the real query hook across modal openings, with deterministic hooks/native hosts.
+// Exercise the real live-query adapter; only Drizzle's native subscription is replaced.
 async function mount(kind, initialId = null) {
-  const slots = [];
-  let cursor = 0;
-  let dirty = true;
-  let effects = [];
+  const rt = hookRuntime();
   let visible = false;
-  let records = [];
-  let queryError = null;
-  let calls = 0;
+  let result = { data: [], error: null, updatedAt: new Date(0) };
   let tree;
   const events = [];
-  const hooks = {
-    useState(initial) {
-      const index = cursor++;
-      if (!(index in slots))
-        slots[index] = { value: typeof initial === 'function' ? initial() : initial };
-      return [
-        slots[index].value,
-        (update) => {
-          const value = typeof update === 'function' ? update(slots[index].value) : update;
-          if (!Object.is(value, slots[index].value)) {
-            slots[index].value = value;
-            dirty = true;
-          }
-        },
-      ];
+  const query = rt.load(new URL('../../../db/hooks/use-query.ts', import.meta.url));
+  const liveQuery = rt.load(new URL('../../../db/hooks/use-app-live-query.ts', import.meta.url), {
+    'drizzle-orm/expo-sqlite': {
+      useLiveQuery(query, deps) {
+        assert.equal(query, kind);
+        assert.deepEqual(deps, []);
+        return result;
+      },
     },
-    useRef(value) {
-      const index = cursor++;
-      if (!(index in slots)) slots[index] = { current: value };
-      return slots[index];
-    },
-    useEffect(effect, deps) {
-      const index = cursor++;
-      const previous = slots[index];
-      if (
-        previous &&
-        deps.length === previous.deps.length &&
-        deps.every((value, i) => Object.is(value, previous.deps[i]))
-      )
-        return;
-      slots[index] = { deps, cleanup: previous?.cleanup };
-      effects.push(() => {
-        slots[index].cleanup?.();
-        slots[index].cleanup = effect();
-      });
-    },
-  };
-  const query = load('../../../db/hooks/use-query.ts', { react: hooks });
-  const fetchRecords = async () => {
-    calls++;
-    if (queryError) throw queryError;
-    return records;
-  };
+  });
   const imports = {
-    react: hooks,
     'react-native': Object.fromEntries(
       ['ActivityIndicator', 'Modal', 'Pressable', 'ScrollView', 'Text', 'View'].map((name) => [
         name,
@@ -92,9 +28,10 @@ async function mount(kind, initialId = null) {
       ])
     ),
     '@/components/ui/button': { Button: 'Button' },
-    '@/db/features/decks/decks.queries': { allDecksQuery: fetchRecords },
-    '@/db/features/models/models.queries': { allModelsQuery: fetchRecords },
+    '@/db/features/decks/decks.queries': { allDecksQuery: () => 'deck' },
+    '@/db/features/models/models.queries': { allModelsQuery: () => 'model' },
     '@/db/hooks/use-query': query,
+    '@/db/hooks/use-app-live-query': liveQuery,
     '@/theme/theme-provider': {
       useAppTheme: () => ({ colors: { foreground: '#333', primary: '#f00' } }),
     },
@@ -102,33 +39,26 @@ async function mount(kind, initialId = null) {
   };
   const Component =
     kind === 'deck'
-      ? load('./custom-export-modal.tsx', imports).CustomExportModal
-      : load('../../video-player/components/custom-add-modal.tsx', imports).CustomAddModal;
+      ? rt.load(new URL('./custom-export-modal.tsx', import.meta.url), imports).CustomExportModal
+      : rt.load(
+          new URL('../../video-player/components/custom-add-modal.tsx', import.meta.url),
+          imports
+        ).CustomAddModal;
+  const props = () => ({
+    visible,
+    initialDeckApplicationId: initialId,
+    initialModelApplicationId: initialId,
+    onClose: () => {
+      events.push('close');
+      visible = false;
+    },
+    onSubmit: async (id) => {
+      events.push(id);
+    },
+  });
+  tree = rt.mount(Component, props());
   async function flush() {
-    for (let i = 0; i < 30; i++) {
-      if (dirty) {
-        dirty = false;
-        cursor = 0;
-        effects = [];
-        tree = Component({
-          visible,
-          initialDeckApplicationId: initialId,
-          initialModelApplicationId: initialId,
-          onClose: () => {
-            events.push('close');
-            visible = false;
-            dirty = true;
-          },
-          onSubmit: async (id) => {
-            events.push(id);
-          },
-        });
-        for (const effect of effects) effect();
-      }
-      await tick();
-      if (!dirty) return;
-    }
-    throw new Error('Modal did not settle');
+    tree = rt.render(props());
   }
   function nodes(node, type) {
     if (Array.isArray(node)) return node.flatMap((child) => nodes(child, type));
@@ -140,26 +70,29 @@ async function mount(kind, initialId = null) {
     if (React.isValidElement(node)) return text(node.props.children);
     return typeof node === 'string' ? node : '';
   }
-  await flush();
   return {
     events,
     flush,
     text: () => text(tree),
-    calls: () => calls,
+    visible: () => tree.props.visible,
     records(value) {
-      records = value;
+      result = { data: value, error: null, updatedAt: new Date() };
+      tree = rt.render(props());
     },
     error(value) {
-      queryError = value;
+      result = { ...result, error: value };
+      tree = rt.render(props());
+    },
+    loading() {
+      result = { data: [], error: null, updatedAt: undefined };
+      tree = rt.render(props());
     },
     async open() {
       visible = true;
-      dirty = true;
       await flush();
     },
     async close() {
       visible = false;
-      dirty = true;
       await flush();
     },
     button(label) {
@@ -176,9 +109,9 @@ async function mount(kind, initialId = null) {
 const deck = (id, name) => ({ applicationId: id, deckFormData: { name } });
 const model = (id, name) => ({ applicationId: id, modelFormData: { name } });
 
-test('export refreshes decks on opening and submits the selected destination deck', async () => {
+test('export reflects live deck updates and submits the selected destination deck', async () => {
   const modal = await mount('deck');
-  assert.equal(modal.calls(), 0);
+  assert.equal(modal.visible(), false);
   await modal.open();
   assert.ok(modal.text().includes('No decks are available'));
   assert.ok(!modal.text().includes('No models'));
@@ -186,7 +119,7 @@ test('export refreshes decks on opening and submits the selected destination dec
   await modal.close();
   modal.records([deck(10, 'Test deck'), deck(20, 'Another deck')]);
   await modal.open();
-  assert.equal(modal.calls(), 2);
+  assert.equal(modal.visible(), true);
   assert.ok(modal.text().includes('Test deck'));
   assert.equal(modal.option('Test deck').accessibilityState.selected, true);
   modal.option('Another deck').onPress();
@@ -218,18 +151,29 @@ test('export defaults are validated against fresh results and query failures are
   assert.deepEqual(modal.events, []);
 });
 
-test('Add refreshes registered models when opened instead of retaining the initial empty list', async () => {
+test('Add reflects live model updates instead of retaining the initial empty list', async () => {
   const modal = await mount('model', 99);
   await modal.open();
   assert.ok(modal.text().includes('No models are available'));
-  await modal.close();
   modal.records([model(7, 'Registered model'), model(8, 'Other model')]);
-  await modal.open();
-  assert.equal(modal.calls(), 2);
+  assert.equal(modal.visible(), true);
   assert.equal(modal.option('Registered model').accessibilityState.selected, true);
   modal.option('Other model').onPress();
   await modal.flush();
   await modal.button('Add').onPress();
   await modal.flush();
   assert.deepEqual(modal.events, [8, 'close']);
+});
+
+test('loading live queries do not show empty states or permit submissions', async () => {
+  for (const kind of ['deck', 'model']) {
+    const modal = await mount(kind);
+    modal.loading();
+    await modal.open();
+    assert.ok(!modal.text().includes(`No ${kind}s are available`));
+    const button = modal.button(kind === 'deck' ? 'Export' : 'Add');
+    assert.equal(button.disabled, true);
+    await button.onPress();
+    assert.deepEqual(modal.events, []);
+  }
 });
